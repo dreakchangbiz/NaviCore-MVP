@@ -138,13 +138,14 @@ export async function GET(request: Request) {
                         // Dynamic Connection with SSL Bypass for Dev
                         // [RELIABILITY P0: Retry Logic]
                         await withRetry(async () => {
+                            const allowInsecure = process.env.ALLOW_INSECURE_SSL === 'true';
                             const connection = await require('mysql2/promise').createConnection({
                                 host: config.host,
                                 port: config.port,
                                 user: config.user,
                                 password: config.password,
                                 database: config.database,
-                                ssl: { rejectUnauthorized: false }, // Keeping dev workaround
+                                ssl: { rejectUnauthorized: !allowInsecure }, // [SECURITY: Env Controlled]
                                 connectTimeout: 10000 // 10s timeout
                             });
 
