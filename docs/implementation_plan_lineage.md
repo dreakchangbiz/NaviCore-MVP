@@ -15,7 +15,7 @@ Re-implement `/lineage` as a **demand-driven lineage maintenance system**:
 | Reports | Virtual node (`REPORT` type, 📊 icon) |
 | Asset Detail | Add Where Used tab |
 | Graph filter | Checkbox ACCEPTED/DRAFT; same view for all roles |
-| Rejection | IT decides how to handle |
+| Rejection | **Biz** makes reject decision; **IT** owns rework strategy (modify same edges or rebuild) |
 | Request:Edges | One-to-many |
 | Notifications | MVP: none |
 | Roles | UI dropdown toggle, no RBAC |
@@ -56,20 +56,30 @@ When request is submitted, all edges → `SUBMITTED`.
 When request is accepted, all edges → `ACCEPTED`.
 When request is rejected, all edges → `REJECTED` (IT can then edit and resubmit → `DRAFT`).
 
+> [!IMPORTANT]
+> **Atomic Transactions**: `submit`, `accept`, and `reject` endpoints MUST wrap request status update + batch edge status update in a **single DB transaction**. If any edge update fails, the entire operation rolls back and returns 500.
+
 ### Evidence Response Schema
 
 ```typescript
 interface EvidenceResponse {
   edge_id: number;
-  query_used: string;          // The SQL executed
+  query_used: string;          // The SQL executed (SELECT only)
   sample_rows: {
-    source: Record<string, any>[]; // Source table sample (max 5 rows)
-    target: Record<string, any>[]; // Target table matching rows
+    source: Record<string, any>[]; // Source table sample (max 50 rows)
+    target: Record<string, any>[]; // Target table matching rows (max 50 rows)
   };
   match_count: number;         // Total matching row count
   generated_at: string;        // ISO timestamp
 }
 ```
+
+> [!IMPORTANT]
+> **Evidence Query Safety**: `generateEvidenceQuery` MUST only produce `SELECT` statements. The evidence API enforces:
+> - Query must start with `SELECT` (regex guard, reject anything else)
+> - Row cap: `LIMIT 50` appended if not present
+> - Query timeout: 10 seconds (prevent expensive full-table scans)
+> - No DDL/DML allowed (INSERT/UPDATE/DELETE/DROP blocked)
 
 ### Error Codes → HTTP Status
 
@@ -94,7 +104,7 @@ interface EvidenceResponse {
 | Minimum edges | ≥ 1 valid edge | `lineage_edges` |
 | Valid edge | `source_table`, `source_column`, `target_table`, `target_column` all non-empty | Runtime check |
 | Tables exist | Source/target tables exist in **`metadata_assets`** (governance-governed assets, not raw `information_schema`) | `metadata_assets` lookup |
-| Freshness | Updated within **24 hours** (configurable via `LINEAGE_FRESHNESS_HOURS` env var, default=24) | `lineage_edges.created_at` |
+| Freshness | Updated within **24 hours** (configurable via `LINEAGE_FRESHNESS_HOURS` env var, default=24) | `lineage_edges.updated_at` |
 | Evidence | ≥ 1 edge has evidence with `match_count > 0` | `lineage_evidence` |
 
 ---
@@ -123,6 +133,7 @@ interface EvidenceResponse {
 - All edges have `created_method: 'AI_SCAN'` + `relation_type: 'AI_INFERRED'`
 - Response includes `"fallback_used": true` warning flag
 - Frontend displays ⚠️ badge: "AI 解析失敗，使用基礎解析器（準確度較低）"
+- **0-edge result**: If fallback extracts nothing, return `{ nodes: [], edges: [], fallback_used: true, warnings: ["NO_EDGES_EXTRACTED"] }`. Frontend shows structured warning, not generic error.
 
 ---
 
