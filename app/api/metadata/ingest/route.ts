@@ -113,6 +113,15 @@ export async function GET(request: Request) {
                 executeQuery<any>("SELECT name, config FROM data_sources WHERE type = 'REST_API' AND status != 'DISABLED'")
             ]);
 
+            // [FIX] Fetch existing metadata assets to hydrate external sources
+            // The Local DB query uses a LEFT JOIN, but external sources need manual merging.
+            const metadataAssets = await executeQuery<any>("SELECT * FROM metadata_assets");
+            const assetMap = new Map<string, any>();
+            metadataAssets.forEach(asset => {
+                // Key: tableName:columnName (Normalized to Lowercase for Case-Insensitive Matching)
+                assetMap.set(`${asset.table_name.toLowerCase()}:${asset.column_name.toLowerCase()}`, asset);
+            });
+
             const tasks: Promise<void>[] = [];
             const processedFingerprints = new Set<string>();
 
@@ -162,18 +171,24 @@ export async function GET(request: Request) {
                                     ORDER BY TABLE_NAME, ORDINAL_POSITION
                                 `, [config.database]);
 
-                                const mappedColumns = (columns as any[]).map(col => ({
-                                    TABLE_NAME: col.TABLE_NAME,
-                                    COLUMN_NAME: col.COLUMN_NAME,
-                                    DATA_TYPE: col.DATA_TYPE,
-                                    IS_NULLABLE: col.IS_NULLABLE,
-                                    COLUMN_COMMENT: col.COLUMN_COMMENT || '',
-                                    source: source.name,
-                                    business_name: undefined,
-                                    description: undefined,
-                                    tags: [],
-                                    status: 'PENDING' // [STANDARDIZATION P1: Enum]
-                                }));
+                                const mappedColumns = (columns as any[]).map(col => {
+                                    // [FIX] Check for existing metadata (Case Insensitive)
+                                    const key = `${col.TABLE_NAME.toLowerCase()}:${col.COLUMN_NAME.toLowerCase()}`;
+                                    const existing = assetMap.get(key);
+
+                                    return {
+                                        TABLE_NAME: col.TABLE_NAME,
+                                        COLUMN_NAME: col.COLUMN_NAME,
+                                        DATA_TYPE: col.DATA_TYPE,
+                                        IS_NULLABLE: col.IS_NULLABLE,
+                                        COLUMN_COMMENT: col.COLUMN_COMMENT || '',
+                                        source: source.name,
+                                        business_name: existing?.business_name,
+                                        description: existing?.description,
+                                        tags: existing?.tags ? (typeof existing.tags === 'string' ? JSON.parse(existing.tags) : existing.tags) : [],
+                                        status: existing?.status || 'PENDING' // Use saved status or default
+                                    };
+                                });
 
                                 apiResults.push(...mappedColumns);
                             } finally {
@@ -205,7 +220,23 @@ export async function GET(request: Request) {
                                 const jsonData = await apiRes.json();
 
                                 // [QUALITY P1: Enhanced Schema Inference]
-                                apiResults.push(...inferSchemaFromData(jsonData, source.name, config.url));
+                                const inferred = inferSchemaFromData(jsonData, source.name, config.url);
+
+                                // [FIX] Merge existing metadata for inferred columns (Case Insensitive)
+                                const mergedInferred = inferred.map(col => {
+                                    const key = `${col.TABLE_NAME.toLowerCase()}:${col.COLUMN_NAME.toLowerCase()}`;
+                                    const existing = assetMap.get(key);
+                                    return {
+                                        ...col,
+                                        business_name: existing?.business_name || col.business_name,
+                                        description: existing?.description || col.description,
+                                        tags: existing?.tags ? (typeof existing.tags === 'string' ? JSON.parse(existing.tags) : existing.tags) : col.tags,
+                                        status: existing?.status || col.status
+                                    };
+                                });
+
+                                apiResults.push(...mergedInferred);
+
                             } finally {
                                 clearTimeout(timeoutId); // Ensure cleanup
                             }
