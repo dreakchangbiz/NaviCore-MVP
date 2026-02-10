@@ -3,228 +3,270 @@
 ## Goal
 
 Re-implement `/lineage` as a **demand-driven lineage maintenance system**:
-**Business requests** → **IT implements (Manual / AI / Hybrid)** → **System generates data evidence (SQL sampling)** → **Business accepts with evidence**.
+**Business requests** → **IT implements (Manual / AI / Hybrid)** → **SQL sampling evidence** → **Business accepts with evidence**.
 
-## Design Decisions (Confirmed)
+## Design Decisions
 
 | Decision | Choice |
 |----------|--------|
-| Data evidence | SQL sampling; use request conditions if provided |
-| Edge granularity | Column-level |
-| Cross-source | Phase 1: single source only |
-| Reports in graph | Virtual node (`type: REPORT`, icon 📊) |
-| Asset Detail | Add **Where Used** tab |
-| Global graph filter | Checkbox ACCEPTED / DRAFT; same view for all |
-| Rejection flow | IT decides |
-| Request-to-edges | One-to-many |
+| Evidence | SQL sampling; use request conditions if provided |
+| Granularity | Column-level |
+| Scope | Phase 1: single data source |
+| Reports | Virtual node (`REPORT` type, 📊 icon) |
+| Asset Detail | Add Where Used tab |
+| Graph filter | Checkbox ACCEPTED/DRAFT; same view for all roles |
+| Rejection | IT decides how to handle |
+| Request:Edges | One-to-many |
 | Notifications | MVP: none |
-| Role management | UI dropdown toggle, no RBAC |
+| Roles | UI dropdown toggle, no RBAC |
 
 ---
 
-## Sprint Plan (Gate 1 Audit Integrated)
+## API Contracts (Gate 1 R2 — Gap #1)
+
+### Status Enums
+
+**`lineage_requests.status`**: `OPEN` | `IN_PROGRESS` | `PENDING_ACCEPTANCE` | `ACCEPTED` | `REJECTED`
+
+**`lineage_edges.status`**: `DRAFT` | `SUBMITTED` | `ACCEPTED` | `REJECTED`
+
+### Request State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> OPEN: Business creates
+    OPEN --> IN_PROGRESS: IT assigns (PATCH)
+    IN_PROGRESS --> PENDING_ACCEPTANCE: IT submits (POST /submit)
+    PENDING_ACCEPTANCE --> ACCEPTED: Business accepts (POST /accept)
+    PENDING_ACCEPTANCE --> REJECTED: Business rejects (POST /reject)
+    REJECTED --> IN_PROGRESS: IT re-works (PATCH)
+```
+
+| Transition | Who | Endpoint |
+|------------|-----|----------|
+| OPEN → IN_PROGRESS | IT | `PATCH /api/lineage/requests/[id]` |
+| IN_PROGRESS → PENDING_ACCEPTANCE | IT | `POST /api/lineage/requests/[id]/submit` |
+| PENDING_ACCEPTANCE → ACCEPTED | Biz | `POST /api/lineage/requests/[id]/accept` |
+| PENDING_ACCEPTANCE → REJECTED | Biz | `POST /api/lineage/requests/[id]/reject` |
+| REJECTED → IN_PROGRESS | IT | `PATCH /api/lineage/requests/[id]` |
+
+### Edge Status Lifecycle
+
+When request is submitted, all edges → `SUBMITTED`.
+When request is accepted, all edges → `ACCEPTED`.
+When request is rejected, all edges → `REJECTED` (IT can then edit and resubmit → `DRAFT`).
+
+### Evidence Response Schema
+
+```typescript
+interface EvidenceResponse {
+  edge_id: number;
+  query_used: string;          // The SQL executed
+  sample_rows: {
+    source: Record<string, any>[]; // Source table sample (max 5 rows)
+    target: Record<string, any>[]; // Target table matching rows
+  };
+  match_count: number;         // Total matching row count
+  generated_at: string;        // ISO timestamp
+}
+```
+
+### Error Codes → HTTP Status
+
+| Error Code | HTTP | When |
+|------------|------|------|
+| `VALIDATION_FAILED` | 422 | Zod schema validation fails on AI output |
+| `FORMAT_ERROR` | 422 | AI returns non-JSON |
+| `SQL_TOO_LONG` | 413 | Input SQL > 10KB |
+| `RATE_LIMITED` | 429 | IP exceeds 10 req/min |
+| `TIMEOUT` | 504 | AI response > 30s |
+| `MODEL_ERROR` | 502 | Gemini API error |
+| `INVALID_TRANSITION` | 409 | Illegal state transition |
+| `NOT_FOUND` | 404 | Request/Edge ID not found |
+| `FALLBACK_USED` | 200 | Success but used fallback parser (warning in response body) |
+
+---
+
+## Gate 1 Thresholds (Gate 1 R2 — Gap #2)
+
+| Criterion | Threshold | Source |
+|-----------|-----------|--------|
+| Minimum edges | ≥ 1 valid edge | `lineage_edges` |
+| Valid edge | `source_table`, `source_column`, `target_table`, `target_column` all non-empty | Runtime check |
+| Tables exist | Source/target tables exist in **`metadata_assets`** (governance-governed assets, not raw `information_schema`) | `metadata_assets` lookup |
+| Freshness | Updated within **24 hours** (configurable via `LINEAGE_FRESHNESS_HOURS` env var, default=24) | `lineage_edges.created_at` |
+| Evidence | ≥ 1 edge has evidence with `match_count > 0` | `lineage_evidence` |
+
+---
+
+## Fallback Parser Scope (Gate 1 R2 — Gap #3)
+
+### Supported (deterministic regex)
+
+| SQL Pattern | Extracted As |
+|-------------|-------------|
+| `SELECT ... FROM table` | Source node |
+| `JOIN table ON ...` | Source node + edge to join target |
+| `INSERT INTO table` | Target node |
+| `CREATE VIEW name AS` | Virtual node (type=VIEW) |
+
+### Not Supported (documented limitation)
+
+- `MERGE` statements
+- `UNION` with nested subqueries
+- CTE chains (`WITH ... AS ... WITH ...`)
+- Stored procedures / dynamic SQL
+
+### Fallback Output Rules
+
+- All edges produced by fallback have `confidence: 'LOW'`
+- All edges have `created_method: 'AI_SCAN'` + `relation_type: 'AI_INFERRED'`
+- Response includes `"fallback_used": true` warning flag
+- Frontend displays ⚠️ badge: "AI 解析失敗，使用基礎解析器（準確度較低）"
+
+---
+
+## Rate Limiter Topology (Gate 1 R2 — Gap #4)
+
+- **Phase 1 (MVP)**: In-memory Map-based IP rate limiter. **Single-instance only.**
+- **Known limitation**: Multiple process replicas will have separate counters.
+- **Phase 2 upgrade path**: Redis-backed rate limiter for multi-instance deployments.
+
+---
+
+## Sprint Plan
 
 ### Sprint 1 — Foundation & Reliability (P0)
 
-> Parse reliability, API security, DB schema, core CRUD
+**Scope**: DB tables, parse reliability, API security, core CRUD
 
----
+#### Files
 
-#### Database
+| Type | File | Change |
+|------|------|--------|
+| NEW | `scripts/create-lineage-tables.sql` | 4 tables with status enums |
+| NEW | `lib/lineage-validator.ts` | Zod validator + canonicalizer + fallback parser |
+| NEW | `lib/rate-limiter.ts` | In-memory IP rate limiter |
+| MOD | `lib/gemini.ts` | `parseSQLToLineage` → column-level + descriptions + virtual nodes |
+| MOD | `app/api/lineage/parse/route.ts` | SQL limit + rate limit + timeout + error codes |
+| NEW | `app/api/lineage/requests/route.ts` | GET (list) + POST (create) |
+| NEW | `app/api/lineage/requests/[id]/route.ts` | GET (detail) + PATCH (assign/update) |
+| NEW | `app/api/lineage/requests/[id]/submit/route.ts` | POST |
+| NEW | `app/api/lineage/requests/[id]/accept/route.ts` | POST |
+| NEW | `app/api/lineage/requests/[id]/reject/route.ts` | POST |
+| NEW | `app/api/lineage/edges/route.ts` | GET + POST |
+| NEW | `app/api/lineage/edges/[id]/route.ts` | PATCH + DELETE |
+| NEW | `app/api/lineage/graph/route.ts` | GET (ReactFlow format) |
 
-##### [NEW] [create-lineage-tables.sql](file:///d:/AI/NaviCore%20MVP/navicore-platform/scripts/create-lineage-tables.sql)
-
-4 tables: `lineage_requests`, `lineage_edges`, `lineage_nodes` (virtual), `lineage_evidence`. See schema in previous plan version (unchanged).
-
----
-
-#### Parse Reliability (Gate 1 Gap #1)
-
-##### [MODIFY] [gemini.ts](file:///d:/AI/NaviCore%20MVP/navicore-platform/lib/gemini.ts)
-
-1. **Schema Validator**: Add zod validation for `LineageResult` (nodes must have id/data/position, edges must have id/source/target, source/target must reference existing node ids)
-2. **Canonicalizer**: De-dup node ids, fill default positions, verify edge source/target exist
-3. **Fallback Parser**: If AI parse fails validation, use deterministic regex to extract `FROM`/`JOIN`/`INSERT INTO`/`CREATE VIEW` table names as minimal lineage
-4. **Modify `parseSQLToLineage`**: Return column-level edges with descriptions + identify virtual nodes
-
-##### [NEW] [lineage-validator.ts](file:///d:/AI/NaviCore%20MVP/navicore-platform/lib/lineage-validator.ts)
-
-- `validateLineageResult(raw: unknown): LineageResult` — zod schema + canonicalization
-- `fallbackSQLParse(sql: string): LineageResult` — regex/deterministic parser
-
----
-
-#### API Security & Cost Control (Gate 1 Gap #2)
-
-##### [MODIFY] [route.ts](file:///d:/AI/NaviCore%20MVP/navicore-platform/app/api/lineage/parse/route.ts)
-
-- SQL length limit (max 10KB)
-- Rate limit (IP-based, 10 req/min)
-- Timeout (30s circuit breaker)
-- Error code classification: `TIMEOUT`, `FORMAT_ERROR`, `MODEL_ERROR`, `VALIDATION_FAILED`
-- Return structured edges for IT adopt/reject workflow
-
-##### [NEW] [rate-limiter.ts](file:///d:/AI/NaviCore%20MVP/navicore-platform/lib/rate-limiter.ts)
-
-- Simple in-memory IP rate limiter (reusable across APIs)
-
----
-
-#### Core CRUD APIs
-
-| Method | Endpoint | Purpose |
-|--------|----------|---------|
-| `GET/POST` | `/api/lineage/requests` | List / Create requests |
-| `GET/PATCH` | `/api/lineage/requests/[id]` | Detail / Assign-update |
-| `POST` | `/api/lineage/requests/[id]/submit` | Submit for acceptance |
-| `POST` | `/api/lineage/requests/[id]/accept` | Accept |
-| `POST` | `/api/lineage/requests/[id]/reject` | Reject with reason |
-| `POST` | `/api/lineage/edges` | Create edge |
-| `PATCH` | `/api/lineage/edges/[id]` | Update edge |
-| `DELETE` | `/api/lineage/edges/[id]` | Delete edge |
-| `GET` | `/api/lineage/graph` | ReactFlow graph (checkbox filter) |
+**Sprint 1 DoD:**
+- [ ] API state machine transitions enforced with `INVALID_TRANSITION (409)` tests
+- [ ] Zod schema validates all `LineageResult` outputs
+- [ ] Fallback parser triggers on malformed AI output
+- [ ] Rate limit returns 429 on 11th request within 1 minute
+- [ ] Smoke test script passes full CRUD lifecycle
 
 ---
 
 ### Sprint 2 — AI Assist & Evidence & Governance (P1)
 
-> AI-assisted workflow, data evidence, Gate integration
+**Scope**: AI workflow, data evidence, Gate integration
 
----
+#### Files
 
-#### AI Assist Workflow
+| Type | File | Change |
+|------|------|--------|
+| NEW | `components/lineage/LineageAIAssist.tsx` | Report name + SQL → AI → adopt/edit/discard |
+| MOD | `lib/gemini.ts` | Add `generateEvidenceQuery(edge, conditions?)` |
+| NEW | `app/api/lineage/edges/[id]/evidence/route.ts` | POST — SQL sampling |
+| NEW | `lib/lineage-governance.ts` | Snapshot hash + Gate validation logic |
+| MOD | Gate 1 flow | Read real lineage evidence, write hash to `gate_approve.md` |
 
-##### [NEW] [LineageAIAssist.tsx](file:///d:/AI/NaviCore%20MVP/navicore-platform/components/lineage/LineageAIAssist.tsx)
-
-- Report name + SQL textarea → AI returns edges → IT adopt ✅ / edit ✏️ / discard ❌
-
-##### [MODIFY] [gemini.ts](file:///d:/AI/NaviCore%20MVP/navicore-platform/lib/gemini.ts)
-
-- New `generateEvidenceQuery(edge, conditions?)` — generates SQL to sample matching data
-
----
-
-#### Data Evidence
-
-##### [NEW] Evidence API
-
-| Method | Endpoint | Purpose |
-|--------|----------|---------|
-| `POST` | `/api/lineage/edges/[id]/evidence` | Generate SQL sampling evidence |
-
----
-
-#### Governance Integration (Gate 1 Gap #3)
-
-##### [NEW] [lineage-governance.ts](file:///d:/AI/NaviCore%20MVP/navicore-platform/lib/lineage-governance.ts)
-
-- `getLineageSnapshot()` → returns current lineage state hash
-- `validateLineageForGate()` → checks: ≥1 valid edge, tables exist in `metadata_assets`, freshness < N hours
-
-##### [MODIFY] Gate 1 flow
-
-- Gate 1 reads lineage artifact instead of mock pass
-- Writes lineage hash to `gate_approve.md` evidence
+**Sprint 2 DoD:**
+- [ ] AI Assist returns structured edges with adopt/discard flow
+- [ ] Evidence API returns schema-compliant `EvidenceResponse`
+- [ ] Gate 1 validates against numeric thresholds (≥1 edge, freshness <24h)
+- [ ] `gate_approve.md` contains real lineage hash evidence
+- [ ] UI distinguishes AI vs fallback output with badge
 
 ---
 
 ### Sprint 3 — UX & Quality (P1)
 
-> Visual polish, test baselines, Where Used
+**Scope**: Visual polish, page rewrite, test baselines
+
+#### Files
+
+| Type | File | Change |
+|------|------|--------|
+| MOD | `components/LineageGraph.tsx` | Node types (TABLE/REPORT/VIEW), edge labels, dagre layout, status colors |
+| MOD | `app/lineage/page.tsx` | Full rewrite: 3 tabs + role toggle |
+| NEW | `components/lineage/LineageRequestList.tsx` | Request table + create form |
+| NEW | `components/lineage/LineageRequestDetail.tsx` | Detail + edges + evidence + accept/reject |
+| NEW | `components/lineage/LineageEdgeEditor.tsx` | Column-level edge form |
+| NEW | `components/lineage/LineageEvidenceCard.tsx` | Sample data display |
+| MOD | `components/Sidebar.tsx` | Label: `血緣維護` |
+| MOD | `app/assets/[tableName]/page.tsx` | Where Used tab |
+
+**Sprint 3 DoD:**
+- [ ] 3-tab layout renders without errors
+- [ ] Role toggle changes visible actions
+- [ ] Where Used tab shows downstream edges
+- [ ] All fixture tests pass (success + failure cases)
+- [ ] PR includes smoke test execution screenshot
 
 ---
 
-#### Visual Semantics (Gate 1 Gap #4)
+## Test Plan (Gate 1 R2 — Gap #5)
 
-##### [MODIFY] [LineageGraph.tsx](file:///d:/AI/NaviCore%20MVP/navicore-platform/components/LineageGraph.tsx)
+### Success Fixtures
 
-- Different node styles: TABLE 🗄️ (blue), REPORT 📊 (purple), VIEW 👁️ (green)
-- Edge labels: relation type + join key
-- Status coloring: APPROVED=solid green, DRAFT=dashed gray
-- Auto layout with dagre (left-to-right DAG)
+| # | SQL | Expected |
+|---|-----|----------|
+| 1 | `SELECT * FROM orders` | 1 node, 0 edges |
+| 2 | `SELECT o.* FROM orders o JOIN customers c ON o.cid = c.id` | 2 nodes, 1 edge |
+| 3 | `INSERT INTO summary SELECT ... FROM orders JOIN items` | 3 nodes, 2 edges, summary=target |
+| 4 | `CREATE VIEW monthly_rev AS SELECT ... FROM orders` | 2 nodes (orders=TABLE, monthly_rev=VIEW), 1 edge |
+| 5 | `WITH cte AS (SELECT ...) SELECT ... FROM cte JOIN ...` | CTE intermediate node |
 
----
+### Failure Fixtures
 
-#### Page & Components
+| # | Input | Expected |
+|---|-------|----------|
+| 6 | Empty string `""` | 400 Bad Request |
+| 7 | Non-SQL gibberish | Fallback parser → 0 meaningful edges, `fallback_used: true` |
+| 8 | 15KB SQL string | 413 `SQL_TOO_LONG` |
+| 9 | (mock) AI returns `"Sorry I can't parse this"` | Fallback triggered, `VALIDATION_FAILED` logged |
+| 10 | (mock) AI returns JSON with duplicate node IDs | Canonicalizer de-dups, valid output |
+| 11 | (mock) AI returns edge referencing non-existent node | Canonicalizer removes orphan edge |
 
-##### [MODIFY] [page.tsx](file:///d:/AI/NaviCore%20MVP/navicore-platform/app/lineage/page.tsx) — Full rewrite
+### Gate 1 Failure Fixtures
 
-3 tabs: 需求管理 / 血緣實作 / 全域血緣圖 + role toggle
+| # | Scenario | Expected |
+|---|----------|----------|
+| 12 | 0 edges in DB | Gate 1 FAIL: "No valid edges" |
+| 13 | Edge with empty `source_column` | Gate 1 FAIL: "Invalid edge" |
+| 14 | Edge older than 24h | Gate 1 FAIL: "Stale lineage" |
+| 15 | Tables not in `metadata_assets` | Gate 1 FAIL: "Unregistered tables" |
 
-##### New Components
+### CI Gate (must-pass)
 
-| Component | Purpose |
-|-----------|---------|
-| `LineageRequestList.tsx` | Request table + create form |
-| `LineageRequestDetail.tsx` | Request detail + edges + evidence + accept/reject |
-| `LineageEdgeEditor.tsx` | Column-level edge form |
-| `LineageEvidenceCard.tsx` | Sample data display |
+```powershell
+node scripts/test-lineage-parser.js   # fixtures 1-11
+node scripts/test-lineage-api.js      # CRUD lifecycle + state machine
+```
 
-##### [MODIFY] [Sidebar.tsx](file:///d:/AI/NaviCore%20MVP/navicore-platform/components/Sidebar.tsx)
-
-- `血緣關係圖` → `血緣維護`
-
-##### [MODIFY] [page.tsx](file:///d:/AI/NaviCore%20MVP/navicore-platform/app/assets/[tableName]/page.tsx)
-
-- Add **Where Used** tab
-
----
-
-#### Test Baselines (Gate 1 Gap #5)
-
-##### [NEW] [test-lineage-parser.js](file:///d:/AI/NaviCore%20MVP/navicore-platform/scripts/test-lineage-parser.js)
-
-SQL fixtures with expected output:
-
-| Fixture | Expected |
-|---------|----------|
-| Simple SELECT | 1 source node |
-| Multi-JOIN | N source nodes, 1 target |
-| CTE | Intermediate nodes |
-| INSERT...SELECT | Source → target |
-| CREATE VIEW | Sources → virtual VIEW node |
-
-Validates: node count, edge count, core relationships exist (semantic, not coordinate).
-
-##### [NEW] [test-lineage-api.js](file:///d:/AI/NaviCore%20MVP/navicore-platform/scripts/test-lineage-api.js)
-
-Full lifecycle smoke test: create → assign → add edge → evidence → submit → accept → graph.
+Both scripts must exit with code 0.
 
 ---
 
 ## Risk Register
 
-| Risk | Mitigation |
-|------|------------|
-| LLM output instability → parse failure | Zod validator + deterministic fallback parser |
-| Cost/latency spike | SQL 10KB limit + rate limit + 30s timeout |
-| Governance flow disconnected | lineage snapshot → Gate 1 evidence chain |
-| Prompt changes break output | Fixture tests + semantic snapshot assertions |
-
----
-
-## Verification Plan
-
-### Script Tests
-
-```powershell
-# 1. DB migration
-node scripts/run-lineage-migration.js
-
-# 2. Parser validator + fallback test
-node scripts/test-lineage-parser.js
-
-# 3. API lifecycle smoke test
-node scripts/test-lineage-api.js
-```
-
-### Manual Browser Test
-
-1. `http://localhost:3000/lineage`
-2. **Business**: Create request
-3. **IT**: Accept → add edge manually → AI Assist (paste SQL, adopt edges) → Generate evidence → Submit
-4. **Business**: View evidence → Accept
-5. **Global Graph**: Checkbox filter → verify DAG with virtual report node 📊
-6. `/assets/orders` → **Where Used** tab
+| Risk | Severity | Mitigation |
+|------|----------|------------|
+| LLM output instability | High | Zod validator + fallback parser + `VALIDATION_FAILED` logging |
+| Cost/latency spike | Medium | SQL 10KB limit + 10 req/min rate limit + 30s timeout |
+| Governance disconnection | Medium | lineage snapshot hash → Gate 1 evidence chain |
+| Prompt changes break output | Medium | 15 fixture tests (success + failure) as regression gate |
+| Multi-instance rate limit bypass | Low | Documented; Redis upgrade in Phase 2 |
 
 🔴 **Design Phase Complete.** Initiating Audit... Please run: **`/gate-1`**
