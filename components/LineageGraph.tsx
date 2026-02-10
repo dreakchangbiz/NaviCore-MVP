@@ -18,47 +18,35 @@ import ReactFlow, {
 } from 'reactflow';
 import 'reactflow/dist/style.css';
 
-// Custom Table Node Component
-const TableNode = ({ data }: { data: { label: string } }) => {
-    return (
-        <div className="px-4 py-2 shadow-md rounded-md bg-white border-2 border-slate-200 min-w-[150px]">
-            <div className="flex items-center">
-                <div className="ml-2">
-                    <div className="text-sm font-bold text-slate-700">{data.label}</div>
-                </div>
-            </div>
-
-            {/* Target Handle (Left) - for inputs coming into this table */}
-            <Handle
-                type="target"
-                position={Position.Left}
-                className="w-3 h-3 !bg-slate-400"
-            />
-
-            {/* Source Handle (Right) - for outputs going out from this table */}
-            <Handle
-                type="source"
-                position={Position.Right}
-                className="w-3 h-3 !bg-blue-500"
-            />
-        </div>
-    );
-};
+import LineageNode from '@/components/lineage/LineageNode';
 
 const nodeTypes: NodeTypes = {
-    default: TableNode,
-    // Map 'input'/'output' types from API to TableNode as well for consistent styling
-    input: TableNode,
-    output: TableNode,
+    default: LineageNode,
+    input: LineageNode,
+    output: LineageNode,
+    tableNode: LineageNode,
 };
 
 interface LineageGraphProps {
     initialNodes: Node[];
     initialEdges: Edge[];
+    onNodeClick?: (nodeId: string, nodeType: string) => void;
 }
 
-export default function LineageGraph({ initialNodes, initialEdges }: LineageGraphProps) {
-    const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
+export default function LineageGraph({ initialNodes, initialEdges, onNodeClick }: LineageGraphProps) {
+    // Inject click handler into node data
+    const nodesWithHandler = React.useMemo(() => {
+        return initialNodes.map(node => ({
+            ...node,
+            data: {
+                ...node.data,
+                // Only inject if not already present (to avoid overwrite loops if logic changes)
+                onNodeClick: (id: string) => onNodeClick?.(id, node.type || 'TABLE')
+            }
+        }));
+    }, [initialNodes, onNodeClick]);
+
+    const [nodes, setNodes, onNodesChange] = useNodesState(nodesWithHandler);
     const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
     const onConnect = useCallback(
@@ -68,9 +56,16 @@ export default function LineageGraph({ initialNodes, initialEdges }: LineageGrap
 
     // Update effect if props change (e.g. re-parse)
     React.useEffect(() => {
-        setNodes(initialNodes);
+        setNodes(nodesWithHandler);
         setEdges(initialEdges);
-    }, [initialNodes, initialEdges, setNodes, setEdges]);
+    }, [nodesWithHandler, initialEdges, setNodes, setEdges]);
+
+    // React Flow-level node click handler (alternative/augmentative)
+    const onReactFlowNodeClick = useCallback((event: React.MouseEvent, node: Node) => {
+        if (onNodeClick) {
+            onNodeClick(node.id, node.type || 'TABLE');
+        }
+    }, [onNodeClick]);
 
     return (
         <div style={{ width: '100%', height: '100%' }}>
@@ -80,6 +75,7 @@ export default function LineageGraph({ initialNodes, initialEdges }: LineageGrap
                 onNodesChange={onNodesChange}
                 onEdgesChange={onEdgesChange}
                 onConnect={onConnect}
+                onNodeClick={onReactFlowNodeClick}
                 nodeTypes={nodeTypes}
                 fitView
                 attributionPosition="bottom-right"

@@ -5313,3 +5313,175 @@
 [2026-02-10T09:00:00.592Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
 [2026-02-10T09:00:00.597Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
 [2026-02-10T09:00:00.602Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.059Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 4 to 5
+[2026-02-10T14:00:00.059Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 5 to 4
+[2026-02-10T14:00:00.060Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 4 to 3
+[2026-02-10T14:00:00.060Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 3 to 44
+[2026-02-10T14:00:00.060Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 44 to 4
+[2026-02-10T14:00:00.061Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 4 to 18
+[2026-02-10T14:00:00.061Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 18 to 4
+[2026-02-10T14:00:00.062Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 4 to 2
+[2026-02-10T14:00:00.062Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 2 to 4
+[2026-02-10T14:00:00.062Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 4 to 16
+[2026-02-10T14:00:00.062Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 16 to 8
+[2026-02-10T14:00:00.063Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 8 to 26
+[2026-02-10T14:00:00.063Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 26 to 7
+[2026-02-10T14:00:00.063Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 7 to 15
+[2026-02-10T14:00:00.063Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 15 to 16
+[2026-02-10T14:00:00.064Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 16 to 10
+[2026-02-10T14:00:00.064Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 10 to 6
+[2026-02-10T14:00:00.064Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 6 to 7
+[2026-02-10T14:00:00.064Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 7 to 1
+[2026-02-10T14:00:00.065Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 1 to 3
+[2026-02-10T14:00:00.065Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 3 to 13
+[2026-02-10T14:00:00.065Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 13 to 9
+[2026-02-10T14:00:00.065Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 9 to 11
+[2026-02-10T14:00:00.065Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 11 to 7
+[2026-02-10T14:00:00.066Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 7 to 5
+[2026-02-10T14:00:00.066Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 5 to 6
+[2026-02-10T14:00:00.066Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 6 to 5
+[2026-02-10T14:00:00.066Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 5 to 3
+[2026-02-10T14:00:00.068Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 3 to 17
+[2026-02-10T14:00:00.069Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 17 to 25
+[2026-02-10T14:00:00.069Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 25 to 10
+[2026-02-10T14:00:00.070Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 10 to 4
+[2026-02-10T14:00:00.071Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 4 to 9
+[2026-02-10T14:00:00.072Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 9 to 4
+[2026-02-10T14:00:00.072Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 4 to 13
+[2026-02-10T14:00:00.073Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 13 to 6
+[2026-02-10T14:00:00.073Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 6 to 7
+[2026-02-10T14:00:00.073Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 7 to 11
+[2026-02-10T14:00:00.073Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 11 to 9
+[2026-02-10T14:00:00.074Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 9 to 4
+[2026-02-10T14:00:00.074Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 4 to 3
+[2026-02-10T14:00:00.076Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 3 to 5
+[2026-02-10T14:00:00.077Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 5 to 13
+[2026-02-10T14:00:00.077Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 13 to 10
+[2026-02-10T14:00:00.077Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 10 to 2
+[2026-02-10T14:00:00.077Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 2 to 4
+[2026-02-10T14:00:00.077Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 4 to 6
+[2026-02-10T14:00:00.078Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 6 to 14
+[2026-02-10T14:00:00.078Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 14 to 16
+[2026-02-10T14:00:00.078Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 16 to 44
+[2026-02-10T14:00:00.078Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 44 to 25
+[2026-02-10T14:00:00.078Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 25 to 7
+[2026-02-10T14:00:00.078Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 7 to 12
+[2026-02-10T14:00:00.079Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 12 to 8
+[2026-02-10T14:00:00.079Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 8 to 11
+[2026-02-10T14:00:00.079Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 11 to 7
+[2026-02-10T14:00:00.079Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 7 to 6
+[2026-02-10T14:00:00.079Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 6 to 9
+[2026-02-10T14:00:00.079Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 9 to 8
+[2026-02-10T14:00:00.080Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 8 to 6
+[2026-02-10T14:00:00.081Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 6 to 9
+[2026-02-10T14:00:00.082Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 9 to 7
+[2026-02-10T14:00:00.082Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 7 to 12
+[2026-02-10T14:00:00.082Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 12 to 8
+[2026-02-10T14:00:00.082Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 8 to 11
+[2026-02-10T14:00:00.083Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 11 to 7
+[2026-02-10T14:00:00.083Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 7 to 6
+[2026-02-10T14:00:00.083Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 6 to 9
+[2026-02-10T14:00:00.083Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 9 to 8
+[2026-02-10T14:00:00.083Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 8 to 11
+[2026-02-10T14:00:00.084Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 11 to 13
+[2026-02-10T14:00:00.084Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 13 to 16
+[2026-02-10T14:00:00.084Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 16 to 10
+[2026-02-10T14:00:00.084Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 10 to 3
+[2026-02-10T14:00:00.084Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 3 to 6
+[2026-02-10T14:00:00.085Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 6 to 5
+[2026-02-10T14:00:00.085Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 5 to 4
+[2026-02-10T14:00:00.085Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 4 to 11
+[2026-02-10T14:00:00.086Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 11 to 9
+[2026-02-10T14:00:00.086Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 9 to 11
+[2026-02-10T14:00:00.086Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 11 to 27
+[2026-02-10T14:00:00.086Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 27 to 6
+[2026-02-10T14:00:00.087Z] | SYSTEM | ALERT | Asset: undefined | Issue: Schema Drift Detected: Column count changed from 6 to 8
+[2026-02-10T14:00:00.103Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.110Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.115Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.122Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.128Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.132Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.136Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.141Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.145Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.150Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.154Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.158Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.163Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.167Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.172Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.176Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.180Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.186Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.191Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.195Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.200Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.204Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.210Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.215Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.219Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.223Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.228Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.234Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.239Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.243Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.247Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.251Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.254Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.260Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.263Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.267Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.272Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.277Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.281Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.285Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.289Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.293Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.296Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.301Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.312Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.321Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.335Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.340Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.343Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.348Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.351Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.356Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.359Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.363Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.367Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.370Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.374Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.378Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.380Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.386Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.391Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.394Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.398Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.402Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.405Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.410Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.415Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.419Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.424Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.429Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.432Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.436Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.440Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.443Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.447Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.451Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.457Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.463Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.472Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.478Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.486Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.495Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.501Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.510Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.516Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.522Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.526Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.530Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
+[2026-02-10T14:00:00.533Z] | SYSTEM | ALERT | Asset: undefined | Issue: Quality Fail: Profiling Error
