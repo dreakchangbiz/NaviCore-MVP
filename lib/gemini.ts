@@ -295,61 +295,71 @@ export async function testGeminiConnection(): Promise<boolean> {
 
 }
 
-// Lineage Interfaces
-export interface LineageNode {
-    id: string;
-    type?: string; // 'input' | 'output' | 'default'
-    data: { label: string };
-    position: { x: number; y: number };
-}
 
-export interface LineageEdge {
-    id: string;
-    source: string;
-    target: string;
-    animated?: boolean;
-    label?: string;
-}
-
-export interface LineageResult {
-    nodes: LineageNode[];
-    edges: LineageEdge[];
-}
 
 /**
  * Parse SQL to generate data lineage graph
  * @param sql SQL query string
  * @returns React Flow compatible nodes and edges
  */
+import {
+    canonicalizeLineage,
+    fallbackSQLParse,
+    type LineageResult
+} from './lineage-validator';
+
+// ... existing code ...
+
+/**
+ * Parse SQL to generate data lineage graph with column-level granularity
+ * @param sql SQL query string
+ * @returns React Flow compatible nodes and edges with validation
+ */
 export async function parseSQLToLineage(sql: string): Promise<LineageResult> {
     if (!genAI) {
         throw new Error('Gemini API 未初始化');
     }
 
-    const prompt = `你是 SQL 解析專家。請分析以下 SQL 語句，提取數據流向（血緣關係）：
+    const cleanSQL = sql.replace(/\s+/g, ' ').trim();
 
-SQL:
-${sql}
-
-請建立 React Flow 格式的 Nodes 和 Edges JSON。
-規則：
-1. "來源表" (FROM/JOIN) 視為 Input Node (左側)。
-2. "目標表" (INSERT INTO/CREATE VIEW) 或 "結果集" 視為 Output Node (右側)。
-3. 如果是複雜查詢，請建立中間節點。
-4. Node ID 使用表名。
-5. Position 請給予合理的預設值 (例如來源在 x:0, 目標在 x:300)。
-6. 只返回標準 JSON 格式：
-{
-  "nodes": [{ "id": "t1", "data": { "label": "table1" }, "position": { "x": 0, "y": 0 } }],
-  "edges": [{ "id": "e1-2", "source": "t1", "target": "t2" }]
-}
-`;
-
+    // 1. Try AI Parsing
     try {
         const model = genAI.getGenerativeModel({ model: modelName });
+
+        const prompt = `你是 SQL 血緣分析專家。請分析以下 SQL，提取表級與欄位級血緣。
+        
+        SQL:
+        ${cleanSQL}
+        
+        請嚴格返回符合以下 Zod Schema 的 JSON：
+        {
+          "nodes": [
+            { "id": "orders", "type": "TABLE", "data": { "label": "orders" }, "position": { "x": 0, "y": 0 } },
+            { "id": "monthly_report", "type": "REPORT", "data": { "label": "Monthly Report" }, "position": { "x": 500, "y": 0 } }
+          ],
+          "edges": [
+            { 
+              "id": "e1", 
+              "source": "orders", 
+              "target": "monthly_report", 
+              "data": { 
+                "relationType": "AI_INFERRED",
+                "description": "訂單資料彙總到月報表" 
+              } 
+            }
+          ]
+        }
+        
+        規則：
+        1. 識別所有來源表 (FROM/JOIN) 為 TABLE 節點。
+        2. 識別目標 (INSERT/CREATE VIEW) 或最終結果集為 REPORT/VIEW 節點。
+        3. 若 SQL 是查詢語句且無明確目標表，請創建一個虛擬節點 (type: REPORT) 代表結果。
+        4. Node ID 使用小寫表名；報告使用描述性 ID。
+        5. Position: 來源在左(x=0)，中間處理在中間(x=250)，結果在右(x=500)。
+        6. 只返回 JSON，不要 Markdown。`;
+
         const result = await model.generateContent(prompt);
-        const response = result.response;
-        let text = response.text();
+        let text = result.response.text();
 
         // Clean markdown
         if (text.startsWith('```json')) {
@@ -358,12 +368,18 @@ ${sql}
             text = text.replace(/```\n?/g, '');
         }
 
-        const lineage = JSON.parse(text);
-        return lineage;
+        const rawResult = JSON.parse(text);
+
+        // 2. Validate & Canonicalize
+        const canonical = canonicalizeLineage(rawResult);
+        return canonical;
+
     } catch (error) {
-        console.error('Lineage Parsing Failed:', error);
-        // Fallback or rethrow
-        throw new Error('無法解析 SQL 血緣');
+        console.warn('AI Lineage Parsing Failed, using fallback:', error);
+
+        // 3. Deterministic Fallback
+        const fallbackResult = fallbackSQLParse(cleanSQL);
+        return fallbackResult;
     }
 }
 
@@ -454,4 +470,72 @@ export async function analyzeDataQuality(stats: any): Promise<string> {
         console.error('Quality Analysis Failed:', error);
         return 'AI 分析暫時不可用。';
     }
+}
+
+// ─── Evidence Query Generation (Sprint 2) - Force Recompile ─────────────────
+
+export interface EvidenceEdgeInput {
+    source_table: string;
+    source_column: string;
+    target_table: string;
+    target_column: string;
+}
+
+const FORBIDDEN_SQL_PATTERNS = /\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|TRUNCATE|MERGE|EXEC|EXECUTE|GRANT|REVOKE)\b/i;
+
+/**
+ * Validate that a SQL string is a safe SELECT query.
+ * @throws Error if query is not safe
+ */
+export function validateSafeSelect(sql: string): void {
+    const trimmed = sql.trim();
+    if (!/^SELECT\b/i.test(trimmed)) {
+        throw new Error('VALIDATION_FAILED: Query must start with SELECT');
+    }
+    if (FORBIDDEN_SQL_PATTERNS.test(trimmed)) {
+        throw new Error('VALIDATION_FAILED: Query contains forbidden DDL/DML keywords');
+    }
+}
+
+/**
+ * Ensure a SQL query has a LIMIT clause (max 50 rows).
+ */
+function ensureLimit(sql: string, max: number = 50): string {
+    if (/\bLIMIT\s+\d+/i.test(sql)) return sql;
+    return `${sql.replace(/;\s*$/, '')} LIMIT ${max}`;
+}
+
+/**
+ * Generate safe evidence queries for a lineage edge.
+ * Produces SELECT-only queries joining source and target columns.
+ * @param edge Edge metadata (source/target table+column)
+ * @param conditions Optional WHERE clause from the request
+ * @returns Object with sourceQuery and targetQuery
+ */
+export function generateEvidenceQuery(
+    edge: EvidenceEdgeInput,
+    conditions?: string | null
+): { sourceQuery: string; targetQuery: string; joinQuery: string } {
+    const { source_table, source_column, target_table, target_column } = edge;
+
+    // Sanitize identifiers (allow only alphanumeric + underscore)
+    const sanitize = (id: string) => id.replace(/[^a-zA-Z0-9_]/g, '');
+    const st = sanitize(source_table);
+    const sc = sanitize(source_column);
+    const tt = sanitize(target_table);
+    const tc = sanitize(target_column);
+
+    const whereClause = conditions?.trim() ? ` WHERE ${conditions.trim()}` : '';
+
+    const sourceQuery = ensureLimit(`SELECT ${sc} FROM ${st}${whereClause}`);
+    const targetQuery = ensureLimit(`SELECT ${tc} FROM ${tt}${whereClause}`);
+    const joinQuery = ensureLimit(
+        `SELECT s.${sc} AS source_value, t.${tc} AS target_value ` +
+        `FROM ${st} s INNER JOIN ${tt} t ON s.${sc} = t.${tc}${whereClause}`
+    );
+
+    // Safety validation
+    [sourceQuery, targetQuery, joinQuery].forEach(validateSafeSelect);
+
+    return { sourceQuery, targetQuery, joinQuery };
 }
