@@ -230,6 +230,50 @@ CREATE TABLE lineage_edges (
 
 **Scope**: Visual polish, page rewrite, test baselines
 
+#### Functional Requirements (FR-29 Series)
+
+**FR-29A: Custom Node Visualization**
+- **Header**: MUST display `table_name` and type icon (Table/View/Report).
+- **Body**: MUST list columns in scrollable container (max-height 300px).
+- **Handles**: MUST distinct Input (Left) and Output (Right) handles per column.
+
+**FR-29B: Node Interaction**
+- **Hover**: Hover mechanism over a column MUST highlight all directly connected edges (upstream/downstream).
+- **Drill-down**: Clicking node header MUST trigger `onNodeClick` event to open Asset Inventory Drawer.
+
+**FR-29C: Impact Analysis API**
+- **Endpoint**: `GET /api/lineage/analysis/impact`
+- **Contract**:
+  - **Input**:
+    - `table` (string, required)
+    - `column` (string, optional)
+    - `direction` (enum: `UPSTREAM` | `DOWNSTREAM` | `BOTH`, default `BOTH`)
+    - `depth` (int, default 3, max 10)
+  - **Output**: Standard `LineageGraph` JSON (`nodes`, `edges`)
+  - **Errors**:
+    - `400 Bad Request`: Missing table or invalid depth (>10).
+    - `404 Not Found`: Table not found.
+    - `504 Gateway Timeout`: Traversal > 5s.
+
+**FR-29D: Impact Analysis UI**
+- **Entry**: Context menu on node -> "Analyze Impact".
+- **View**: Dedicated tab or modal displaying the sub-graph returned by API.
+
+#### Non-Functional Requirements (NFR-18 ~ 20)
+
+**NFR-18: Recursion Safety Boundaries**
+- **Depth Limit**: API MUST enforce hard limit of `depth=10`.
+- **Cycle Detection**: Traversal algorithm MUST detect and break cycles to prevent infinite loops.
+- **Timeout**: Query execution MUST timeout after 5 seconds.
+
+**NFR-19: UX Responsiveness**
+- **Render Latency**: Graph with < 50 nodes MUST render interaction (expand/collapse) in < 100ms.
+- **API Latency**: Impact Analysis extraction for depth=3 MUST complete in < 500ms (p95).
+
+**NFR-20: Verifiability**
+- **API Tests**: MUST cover depth boundary (1 vs 10), cycle handling, and invalid inputs.
+- **Mocking**: Frontend tests MUST mock API latencies to verify loading states.
+
 #### Files
 
 | Type | File | Change |
@@ -247,6 +291,8 @@ CREATE TABLE lineage_edges (
 - [ ] 3-tab layout renders without errors
 - [ ] Role toggle changes visible actions
 - [ ] Where Used tab shows downstream edges
+- [ ] All API contracts (FR-29C) verified by integration tests
+- [ ] Recursion depth limit (NFR-18) enforced
 - [ ] All fixture tests pass (success + failure cases)
 - [ ] PR includes smoke test execution screenshot
 
