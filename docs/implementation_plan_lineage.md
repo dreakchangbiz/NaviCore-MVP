@@ -155,7 +155,32 @@ interface EvidenceResponse {
 
 | Type | File | Change |
 |------|------|--------|
-| NEW | `scripts/create-lineage-tables.sql` | 4 tables with status enums |
+| NEW | `scripts/create-lineage-tables.sql` | 4 tables — corrected DDL below |
+
+**Corrected DDL (Gate 1 blocking fixes applied):**
+
+```sql
+CREATE TABLE lineage_edges (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  request_id INT,
+  source_table VARCHAR(255) NOT NULL,
+  source_column VARCHAR(255) NOT NULL,
+  target_table VARCHAR(255) NOT NULL,
+  target_column VARCHAR(255) NOT NULL,
+  relation_type ENUM('FK','AI_INFERRED','MANUAL') DEFAULT 'MANUAL',
+  status ENUM('DRAFT','SUBMITTED','ACCEPTED','REJECTED') DEFAULT 'DRAFT',  -- Gate 1 fix
+  confidence ENUM('HIGH','MEDIUM','LOW') DEFAULT 'HIGH',                    -- Fallback tracking
+  description TEXT COMMENT 'IT 撰寫的業務描述',
+  created_method ENUM('MANUAL','AI_SCAN','HYBRID') DEFAULT 'MANUAL',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,  -- Gate 1 fix
+  FOREIGN KEY (request_id) REFERENCES lineage_requests(id) ON DELETE SET NULL,
+  UNIQUE KEY uk_edge (source_table, source_column, target_table, target_column, request_id)
+);
+```
+
+> [!IMPORTANT]
+> **Gate 1 Blocking Fixes:** Added `status` (edge lifecycle tracking) and `updated_at` (freshness check source). Added `confidence` column for AI/fallback distinction. Added `UNIQUE KEY` to prevent duplicate edges per request.
 | NEW | `lib/lineage-validator.ts` | Zod validator + canonicalizer + fallback parser |
 | NEW | `lib/rate-limiter.ts` | In-memory IP rate limiter |
 | MOD | `lib/gemini.ts` | `parseSQLToLineage` → column-level + descriptions + virtual nodes |
