@@ -272,12 +272,59 @@ Both scripts must exit with code 0.
 
 ## Risk Register
 
-| Risk | Severity | Mitigation |
-|------|----------|------------|
-| LLM output instability | High | Zod validator + fallback parser + `VALIDATION_FAILED` logging |
-| Cost/latency spike | Medium | SQL 10KB limit + 10 req/min rate limit + 30s timeout |
-| Governance disconnection | Medium | lineage snapshot hash → Gate 1 evidence chain |
-| Prompt changes break output | Medium | 15 fixture tests (success + failure) as regression gate |
-| Multi-instance rate limit bypass | Low | Documented; Redis upgrade in Phase 2 |
+### R1 — LLM Output Instability (High)
+
+| Attribute | Detail |
+|-----------|--------|
+| **Owner** | Backend Lead |
+| **Mitigation** | Zod validator + fallback parser + structured logging |
+| **Trigger** | `VALIDATION_FAILED` rate > 10% / day |
+| **Detection** | `validation_failed_count`, `fallback_used_rate` (logged per request) |
+| **SLO** | Fallback rate < 20%; validation pass rate ≥ 80% |
+| **Contingency** | Activate **fallback-only mode** (disable LLM calls), notify team via log alert |
+
+### R2 — Cost / Latency Spike (Medium)
+
+| Attribute | Detail |
+|-----------|--------|
+| **Owner** | Backend Lead / SRE |
+| **Mitigation** | SQL 10KB limit + 10 req/min rate limit + 30s timeout |
+| **Trigger** | p95 `/api/lineage/parse` > 8s **or** timeout rate > 2% |
+| **Detection** | `tokens_per_request`, `p95_latency`, `timeout_count` |
+| **SLO** | p95 < 8s; timeout rate < 2% |
+| **Contingency** | Lower rate limit → 5 rpm; disable AI Assist batch entry; retain manual-only mode |
+
+### R3 — Governance Disconnection (Medium)
+
+| Attribute | Detail |
+|-----------|--------|
+| **Owner** | Data Governance Lead |
+| **Mitigation** | Lineage snapshot hash → Gate 1 evidence chain |
+| **Trigger** | Gate 1 fails with `NO_LINEAGE_EVIDENCE` **or** `gate1_fail_reason` includes lineage |
+| **Detection** | `gate1_fail_reason_distribution` (logged in `gate_approve.md`) |
+| **SLO** | 100% of `ACCEPTED` requests have lineage hash in Gate evidence |
+| **Contingency** | Block `ACCEPTED` status from landing if Gate 1 lineage check fails |
+
+### R4 — Prompt Regression (Medium)
+
+| Attribute | Detail |
+|-----------|--------|
+| **Owner** | Backend Lead |
+| **Mitigation** | 15 fixture tests (success + failure + Gate failure) as regression gate |
+| **Trigger** | Fixture pass rate < 100% after prompt/model change |
+| **Detection** | `fixture_pass_rate` (CI output) |
+| **SLO** | Parser fixture pass = 100% |
+| **Contingency** | Block deployment; revert prompt change; review failing fixtures |
+
+### R5 — Multi-Instance Rate Limit Bypass (Low)
+
+| Attribute | Detail |
+|-----------|--------|
+| **Owner** | SRE |
+| **Mitigation** | Documented limitation; in-memory limiter is single-instance only |
+| **Trigger** | Per-instance request distribution skew > 3x |
+| **Detection** | `per_instance_request_count` imbalance |
+| **SLO** | N/A (accepted risk for MVP) |
+| **Contingency** | Phase 2: migrate to Redis-backed rate limiter |
 
 🔴 **Design Phase Complete.** Initiating Audit... Please run: **`/gate-1`**
