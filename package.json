@@ -1,5 +1,5 @@
 {
-  "name": "navicore-platform",
+  "name": "navicore-platform-dev",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -27,6 +27,9 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "reactflow": "^11.11.4",
+    "recharts": "^3.7.0",
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-react": "^5.31.0",
     "uuid": "^13.0.0",
     "xlsx": "^0.18.5"
   },
@@ -36,6 +39,8 @@
     "@types/node-cron": "^3.0.11",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/swagger-jsdoc": "^6.0.4",
+    "@types/swagger-ui-react": "^5.18.0",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
     "tailwindcss": "^4",

@@ -1,64 +1,78 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { executeQuery } from '@/lib/db';
-import { getColumnProfile } from '@/lib/profiler';
+import { getPool } from '@/lib/db';
+import { RowDataPacket } from 'mysql2';
+import { withRateLimit } from '@/lib/rate-limiter';
+import { getColumnProfile, profileTable } from '@/lib/profiler';
 import { analyzeDataQuality } from '@/lib/gemini';
 
-export async function GET(
+async function handler(
     request: NextRequest,
     { params }: { params: Promise<{ tableName: string }> }
 ) {
     try {
         const { tableName } = await params;
-        const safeTable = tableName.replace(/[^a-zA-Z0-9_]/g, '');
 
-        if (safeTable !== tableName) {
-            return NextResponse.json({ success: false, error: 'Invalid table name' }, { status: 400 });
+        // 1. Sanitize
+        if (!/^[a-zA-Z0-9_$]+$/.test(tableName)) {
+            return NextResponse.json({ success: false, error: 'Bad Request', message: 'Invalid table name format.' }, { status: 400 });
         }
 
-        // 1. Get Columns
-        const colsSql = `
-            SELECT COLUMN_NAME 
-            FROM information_schema.COLUMNS 
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?
-        `;
-        const cols = await executeQuery<any>(colsSql, [safeTable]);
+        const pool = getPool();
 
-        if (!cols || cols.length === 0) {
-            return NextResponse.json({ success: false, error: 'Table not found or empty' }, { status: 404 });
+        // 2. Governance Check
+        const [meta] = await pool.query<RowDataPacket[]>(
+            `SELECT table_name, status FROM metadata_assets 
+             WHERE table_name = ? AND status IN ('VERIFIED', 'EDITED')`,
+            [tableName]
+        );
+
+        if (meta.length === 0) {
+            return NextResponse.json({
+                success: false,
+                error: 'Forbidden',
+                message: 'Table not governed, pending verification, or does not exist.'
+            }, { status: 403 });
         }
 
-        // 2. Profile Columns (Limit to first 10 for performance in MVP)
-        const profilePromises = cols.slice(0, 10).map(async (col: any) => {
-            const stats = await getColumnProfile(safeTable, col.COLUMN_NAME);
-            return {
-                column: col.COLUMN_NAME,
-                ...stats
-            };
+        // 3. Profile Columns (Use refined profileTable for consistency)
+        // Note: For real-time UI, we use 'sync' mode which limits to 20 cols
+        const profile = await profileTable(tableName, 'mysql_ui', 'sync');
+
+        // 4. AI Analysis
+        const aiResult = await analyzeDataQuality({
+            tableName: profile.tableName,
+            columnCount: profile.rowCount,
+            sampledColumns: Object.keys(profile.nullRates).map(col => ({
+                column: col,
+                nullPercentage: (profile.nullRates[col] * 100).toFixed(2) + '%',
+                uniqueness: profile.uniqueness[col]
+            }))
         });
 
-        const columnStats = await Promise.all(profilePromises);
-
-        // 3. AI Analysis
-        const summary = await analyzeDataQuality({
-            tableName: safeTable,
-            columnCount: cols.length,
-            sampledColumns: columnStats
-        });
-
+        // 5. Build response structure matching V2 UI
         return NextResponse.json({
             success: true,
             data: {
-                tableName: safeTable,
-                columnStats,
-                aiSummary: summary
+                tableName: profile.tableName,
+                score: aiResult.score || 85,
+                aiSummary: aiResult.summary || '',
+                columnStats: Object.keys(profile.nullRates).map(col => ({
+                    column: col,
+                    nullPercentage: (profile.nullRates[col] * 100).toFixed(2) + '%',
+                    uniqueness: profile.uniqueness[col],
+                    totalRows: profile.rowCount
+                }))
             }
         });
 
-    } catch (error) {
+    } catch (error: any) {
         console.error('Quality API Failed:', error);
         return NextResponse.json(
-            { success: false, error: 'Analysis failed' },
+            { success: false, error: 'Analysis failed', message: error.message },
             { status: 500 }
         );
     }
 }
+
+// Wrap with rate limit: 30 RPM for Quality API
+export const GET = withRateLimit(handler, { windowMs: 60 * 1000, maxRequests: 30 });

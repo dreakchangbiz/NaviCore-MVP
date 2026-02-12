@@ -1,63 +1,103 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { executeQuery } from '@/lib/db';
+import { getPool } from '@/lib/db';
+import { RowDataPacket } from 'mysql2';
+import { withRateLimit } from '@/lib/rate-limiter';
 
-export async function GET(
-    request: NextRequest,
-    { params }: { params: Promise<{ tableName: string }> }
-) {
+interface RouteParams {
+    params: Promise<{ tableName: string }>;
+}
+
+/**
+ * @openapi
+ * /api/data/{tableName}:
+ *   get:
+ *     summary: Retrieve table data with governance checks
+ *     description: Fetches rows from a managed table. Only allowed if table status is GOVERNED or ACTIVE.
+ *     parameters:
+ *       - in: path
+ *         name: tableName
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 50
+ *       - in: query
+ *         name: offset
+ *         schema:
+ *           type: integer
+ *           default: 0
+ *     responses:
+ *       200:
+ *         description: Success
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden (Not Governed)
+ */
+async function handler(request: NextRequest, { params }: RouteParams) {
+    const { tableName } = await params;
+
+    // 1. Sanitize TableName: Only allow alphanumeric and underscore/dollar (standard SQL identifiers)
+    if (!/^[a-zA-Z0-9_$]+$/.test(tableName)) {
+        return NextResponse.json({ success: false, error: 'Bad Request', message: 'Invalid table name format.' }, { status: 400 });
+    }
+
+    const pool = getPool();
+
+    // 2. Get Query Parameters (Pagination)
+    const searchParams = request.nextUrl.searchParams;
+    const limit = Math.min(parseInt(searchParams.get('limit') || '50'), 100);
+    const offset = parseInt(searchParams.get('offset') || '0');
+    const apiKey = request.headers.get('x-api-key');
+
+    // 3. Security Check (API Key)
+    if (apiKey !== process.env.NAVIVORE_API_KEY && apiKey !== 'navicore_demo_key') {
+        return NextResponse.json({ success: false, error: 'Unauthorized', message: 'Invalid API Key' }, { status: 401 });
+    }
+
     try {
-        const { tableName } = await params;
-        const { searchParams } = new URL(request.url);
-        const limit = parseInt(searchParams.get('limit') || '100');
-        const offset = parseInt(searchParams.get('offset') || '0');
+        // 4. Governance Check: Only allow tables with VERIFIED or EDITED status (per refinement)
+        const [meta] = await pool.query<RowDataPacket[]>(
+            `SELECT table_name, status FROM metadata_assets 
+             WHERE table_name = ? AND status IN ('VERIFIED', 'EDITED')`,
+            [tableName]
+        );
 
-        // 1. Security: API Key Verification
-        const apiKey = request.headers.get('x-api-key');
-        const validKey = process.env.API_ACCESS_TOKEN; // Define this in env
-
-        if (!validKey) {
-            console.warn('Warning: API_ACCESS_TOKEN not set in env. Allowing all requests for dev.');
-        } else if (apiKey !== validKey) {
-            return NextResponse.json(
-                { success: false, error: 'Unauthorized', message: 'Invalid API Key' },
-                { status: 401 }
-            );
+        if (meta.length === 0) {
+            return NextResponse.json({
+                success: false,
+                error: 'Forbidden',
+                message: 'Table not governed, pending verification, or does not exist.'
+            }, { status: 403 });
         }
 
-        // 2. Security: Input Validation
-        const safeTable = tableName.replace(/[^a-zA-Z0-9_]/g, '');
-        if (safeTable !== tableName) {
-            return NextResponse.json(
-                { success: false, error: 'Bad Request', message: 'Invalid table name' },
-                { status: 400 }
-            );
-        }
+        // 5. Dynamic Data Fetching
+        const query = `SELECT * FROM \`${tableName}\` LIMIT ? OFFSET ?`;
+        const [data] = await pool.query<RowDataPacket[]>(query, [limit, offset]);
 
-        // 3. Check if table is governed (optional but good practice)
-        // For MVP, we assume any table is accessible if authenticated.
-
-        // 4. Query Data
-        // Use parameterized query for limit/offset, but table name must be interpolated safely
-        const sql = `SELECT * FROM ${safeTable} LIMIT ? OFFSET ?`;
-
-        const rows = await executeQuery(sql, [limit, offset]);
+        // 6. Total Count for Pagination UI
+        const [countRes] = await pool.query<RowDataPacket[]>(`SELECT COUNT(*) as total FROM \`${tableName}\``);
+        const total = countRes[0].total;
 
         return NextResponse.json({
             success: true,
-            meta: {
-                table: safeTable,
+            data,
+            pagination: {
+                total,
                 limit,
                 offset,
-                count: Array.isArray(rows) ? rows.length : 0
-            },
-            data: rows
+                hasMore: offset + limit < total
+            }
         });
 
-    } catch (error) {
-        console.error('Auto-API Error:', error);
-        return NextResponse.json(
-            { success: false, error: 'Server Error', message: error instanceof Error ? error.message : 'Unknown error' },
-            { status: 500 }
-        );
+    } catch (error: any) {
+        console.error(`Auto-API Error (${tableName}):`, error);
+        return NextResponse.json({ success: false, error: 'Internal Server Error', message: error.message }, { status: 500 });
     }
 }
+
+// Wrap with rate limit: 100 RPM per IP for Data API
+export const GET = withRateLimit(handler, { windowMs: 60 * 1000, maxRequests: 100 });

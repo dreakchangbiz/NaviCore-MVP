@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { ArrowDownRight, ArrowUpLeft, GitBranch, Loader2, AlertTriangle } from 'lucide-react';
 import LineageGraph from '@/components/LineageGraph';
 
@@ -17,7 +17,13 @@ interface ImpactResult {
     };
 }
 
-export default function LineageImpactTab() {
+interface LineageImpactTabProps {
+    initialTable?: string;
+    refreshSignal?: number;
+    onNodeSelect?: (nodeId: string) => void;
+}
+
+export default function LineageImpactTab({ initialTable, refreshSignal, onNodeSelect }: LineageImpactTabProps) {
     const [table, setTable] = useState('');
     const [direction, setDirection] = useState<Direction>('BOTH');
     const [depth, setDepth] = useState(3);
@@ -25,9 +31,15 @@ export default function LineageImpactTab() {
     const [error, setError] = useState<string | null>(null);
     const [result, setResult] = useState<ImpactResult | null>(null);
 
+    // Sync from parent props
+    useEffect(() => {
+        if (initialTable) {
+            setTable(initialTable);
+        }
+    }, [initialTable]);
+
     const analyze = useCallback(async () => {
         if (!table.trim()) {
-            setError('Please enter a table name');
             return;
         }
         setLoading(true);
@@ -43,7 +55,7 @@ export default function LineageImpactTab() {
             const res = await fetch(`/api/lineage/analysis/impact?${params}`);
 
             if (res.status === 504) {
-                setError('Analysis timed out. Try reducing depth.');
+                setError('分析超時，請嘗試減少深度。');
                 return;
             }
             if (res.status === 400) {
@@ -69,10 +81,17 @@ export default function LineageImpactTab() {
         }
     }, [table, direction, depth]);
 
+    // Auto-analyze when refreshSignal changes
+    useEffect(() => {
+        if (refreshSignal && table) {
+            analyze();
+        }
+    }, [refreshSignal, analyze]);
+
     const directionButtons: { value: Direction; icon: React.ReactNode; label: string }[] = [
-        { value: 'UPSTREAM', icon: <ArrowUpLeft className="w-4 h-4" />, label: 'Upstream' },
-        { value: 'DOWNSTREAM', icon: <ArrowDownRight className="w-4 h-4" />, label: 'Downstream' },
-        { value: 'BOTH', icon: <GitBranch className="w-4 h-4" />, label: 'Both' },
+        { value: 'UPSTREAM', icon: <ArrowUpLeft className="w-4 h-4" />, label: '上游' },
+        { value: 'DOWNSTREAM', icon: <ArrowDownRight className="w-4 h-4" />, label: '下游' },
+        { value: 'BOTH', icon: <GitBranch className="w-4 h-4" />, label: '雙向' },
     ];
 
     return (
@@ -83,7 +102,7 @@ export default function LineageImpactTab() {
                     type="text"
                     value={table}
                     onChange={(e) => setTable(e.target.value)}
-                    placeholder="Table name (e.g. orders)"
+                    placeholder="輸入表名 (例如: orders)"
                     className="px-3 py-2 border rounded-md text-sm w-64 focus:outline-none focus:ring-2 focus:ring-blue-400"
                 />
 
@@ -94,8 +113,8 @@ export default function LineageImpactTab() {
                             key={btn.value}
                             onClick={() => setDirection(btn.value)}
                             className={`flex items-center gap-1 px-3 py-2 text-xs font-medium transition-colors ${direction === btn.value
-                                    ? 'bg-blue-500 text-white'
-                                    : 'bg-white text-slate-600 hover:bg-slate-50'
+                                ? 'bg-blue-500 text-white'
+                                : 'bg-white text-slate-600 hover:bg-slate-50'
                                 }`}
                         >
                             {btn.icon}
@@ -106,7 +125,7 @@ export default function LineageImpactTab() {
 
                 {/* Depth */}
                 <div className="flex items-center gap-1">
-                    <label className="text-xs text-slate-500">Depth:</label>
+                    <label className="text-xs text-slate-500">深度:</label>
                     <input
                         type="number"
                         min={1}
@@ -123,12 +142,12 @@ export default function LineageImpactTab() {
                     className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors"
                 >
                     {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <GitBranch className="w-4 h-4" />}
-                    Analyze
+                    分析
                 </button>
 
                 {result && (
                     <span className="text-xs text-slate-400 ml-auto">
-                        {result.meta.cols_scanned} tables · depth {result.meta.depth}
+                        {result.meta.cols_scanned} tables · 深度 {result.meta.depth}
                     </span>
                 )}
             </div>
@@ -147,17 +166,14 @@ export default function LineageImpactTab() {
                     <LineageGraph
                         initialNodes={result.nodes}
                         initialEdges={result.edges}
-                        onNodeClick={(nodeId) => {
-                            // Future: Open Metadata Drawer
-                            console.log('Node clicked:', nodeId);
-                        }}
+                        onNodeClick={onNodeSelect}
                     />
                 ) : !loading && !error ? (
                     <div className="h-full flex items-center justify-center text-slate-400">
                         <div className="text-center">
                             <GitBranch className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                            <p className="text-sm">Enter a table name and click Analyze</p>
-                            <p className="text-xs mt-1">Traces upstream and downstream dependencies</p>
+                            <p className="text-sm">請輸入表名並點擊分析</p>
+                            <p className="text-xs mt-1">追蹤上下游依賴關係</p>
                         </div>
                     </div>
                 ) : null}

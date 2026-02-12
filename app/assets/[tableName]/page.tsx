@@ -4,20 +4,21 @@ import { useState, useEffect, use } from 'react';
 import Link from 'next/link';
 import Sidebar from '@/components/Sidebar';
 import {
-    LayoutDashboard,
     Table as TableIcon,
     Database,
     FileText,
     Code,
     Activity,
-    Sparkles,
-    CheckCircle,
-    AlertTriangle,
     Download,
     Loader2,
-    ShieldCheck
+    ShieldCheck,
+    GitBranch
 } from 'lucide-react';
 import ReleaseConsole from '@/components/ReleaseConsole';
+import QualitySummary from '@/components/assets/QualitySummary';
+import QualityCharts from '@/components/assets/QualityCharts';
+import AssetLineageTab from '@/components/assets/AssetLineageTab';
+import ApiCodeSnippets from '@/components/assets/ApiCodeSnippets';
 
 // Interfaces
 interface AssetData {
@@ -25,50 +26,38 @@ interface AssetData {
     description: string;
     tags: string[];
     columns: any[];
-}
-
-interface QualityStats {
-    column: string;
-    nullPercentage: string;
-    distinctCount: number;
-    healthScore: number;
+    status: string;
 }
 
 export default function AssetDetailsPage({ params }: { params: Promise<{ tableName: string }> }) {
-    // Unwrap params in Next.js 15
     const { tableName } = use(params);
 
-    const [activeTab, setActiveTab] = useState('overview'); // overview, quality, api
+    const [activeTab, setActiveTab] = useState('overview');
     const [data, setData] = useState<AssetData | null>(null);
     const [loading, setLoading] = useState(true);
 
     // Quality Data State
     const [qualityData, setQualityData] = useState<any>(null);
     const [qualityLoading, setQualityLoading] = useState(false);
-    const [aiHealthSummary, setAiHealthSummary] = useState<string>('');
 
-
-    // 1. Fetch Overview Data (Metadata)
+    // 1. Fetch Metadata (Overview)
     useEffect(() => {
         const fetchMetadata = async () => {
             try {
                 const res = await fetch('/api/metadata/ingest');
                 const result = await res.json();
                 if (result.success) {
-                    // Filter for current table (MVP approach)
                     const decodedName = decodeURIComponent(tableName);
                     const tableCols = result.data.filter((c: any) => c.TABLE_NAME === decodedName);
 
                     if (tableCols.length > 0) {
-                        // Infer description/tags from first column if available, or just mock them
                         setData({
                             tableName: decodedName,
                             description: tableCols[0].TABLE_COMMENT || 'No description available',
                             tags: ['Governed', 'MySQL'],
-                            columns: tableCols
+                            columns: tableCols,
+                            status: tableCols[0].STATUS || 'ACTIVE'
                         });
-                    } else {
-                        setData(null);
                     }
                 }
             } catch (error) {
@@ -80,7 +69,7 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ tableNa
         fetchMetadata();
     }, [tableName]);
 
-    // 2. Fetch Quality Data on Tab Change
+    // 2. Fetch Quality Data
     useEffect(() => {
         if (activeTab === 'quality' && !qualityData && !qualityLoading) {
             const fetchQuality = async () => {
@@ -90,11 +79,9 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ tableNa
                     const result = await res.json();
                     if (result.success) {
                         setQualityData(result.data);
-                        setAiHealthSummary(result.data.aiSummary);
                     }
                 } catch (error) {
                     console.error('Quality fetch failed', error);
-                    setAiHealthSummary('Failed to load quality report.');
                 } finally {
                     setQualityLoading(false);
                 }
@@ -103,8 +90,6 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ tableNa
         }
     }, [activeTab, tableName, qualityData, qualityLoading]);
 
-
-    // Render Logic
     if (loading) return (
         <div className="flex h-screen items-center justify-center gap-3 text-slate-500">
             <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
@@ -137,21 +122,17 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ tableNa
                         </div>
                     </div>
                     <div className="flex gap-2">
-                        <a
-                            href={`/api/export?format=csv`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600 shadow-sm transition-all"
-                        >
+                        <button className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600 shadow-sm transition-all">
                             <Download className="w-4 h-4" /> Export CSV
-                        </a>
+                        </button>
                     </div>
                 </header>
 
                 {/* Tabs */}
-                <div className="flex gap-6 border-b border-slate-200 mb-8">
+                <div className="flex gap-6 border-b border-slate-200 mb-8 overflow-x-auto">
                     <TabButton id="overview" label="Overview" icon={FileText} active={activeTab} onClick={setActiveTab} />
                     <TabButton id="columns" label="Columns" icon={TableIcon} active={activeTab} onClick={setActiveTab} />
+                    <TabButton id="lineage" label="Lineage" icon={GitBranch} active={activeTab} onClick={setActiveTab} />
                     <TabButton id="quality" label="Quality Report" icon={Activity} active={activeTab} onClick={setActiveTab} />
                     <TabButton id="api" label="API Access" icon={Code} active={activeTab} onClick={setActiveTab} />
                     <TabButton id="release" label="Release" icon={ShieldCheck} active={activeTab} onClick={setActiveTab} />
@@ -169,7 +150,7 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ tableNa
                                     {data.description && data.description !== 'null' ? data.description : "No description provided."}
                                 </p>
                             </div>
-                            <div className="grid grid-cols-3 gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <div className="p-4 border rounded-lg">
                                     <div className="text-xs text-slate-500">Type</div>
                                     <div className="font-semibold">MySQL Table</div>
@@ -180,7 +161,10 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ tableNa
                                 </div>
                                 <div className="p-4 border rounded-lg">
                                     <div className="text-xs text-slate-500">Status</div>
-                                    <div className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">Active</div>
+                                    <div className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${data.status === 'GOVERNED' ? 'bg-indigo-100 text-indigo-800' : 'bg-green-100 text-green-800'
+                                        }`}>
+                                        {data.status}
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -200,11 +184,11 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ tableNa
                                 </thead>
                                 <tbody className="divide-y">
                                     {data.columns.map((col: any) => (
-                                        <tr key={col.COLUMN_NAME}>
-                                            <td className="px-4 py-3 font-mono text-slate-700">{col.COLUMN_NAME}</td>
+                                        <tr key={col.COLUMN_NAME} className="hover:bg-slate-50 transition-colors">
+                                            <td className="px-4 py-3 font-mono text-slate-700 font-medium">{col.COLUMN_NAME}</td>
                                             <td className="px-4 py-3 text-slate-600">{col.DATA_TYPE}</td>
                                             <td className="px-4 py-3 text-slate-600">{col.IS_NULLABLE}</td>
-                                            <td className="px-4 py-3 text-slate-500 italic">{col.COLUMN_COMMENT || '-'}</td>
+                                            <td className="px-4 py-3 text-slate-500 italic text-xs">{col.COLUMN_COMMENT || '-'}</td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -212,80 +196,71 @@ export default function AssetDetailsPage({ params }: { params: Promise<{ tableNa
                         </div>
                     )}
 
+                    {/* LINEAGE TAB */}
+                    {activeTab === 'lineage' && (
+                        <AssetLineageTab tableName={data.tableName} />
+                    )}
+
                     {/* QUALITY TAB */}
                     {activeTab === 'quality' && (
                         <div className="space-y-8">
                             {qualityLoading ? (
-                                <div className="flex flex-col items-center py-12 gap-4 text-slate-500">
-                                    <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-                                    <p>Analyzing data quality with AI...</p>
+                                <div className="flex flex-col items-center py-20 gap-4 text-slate-500">
+                                    <Loader2 className="w-10 h-10 animate-spin text-blue-500" />
+                                    <p className="animate-pulse">Analyzing data quality with Gemini AI...</p>
                                 </div>
-                            ) : (
+                            ) : qualityData ? (
                                 <>
-                                    {/* AI Summary Card */}
-                                    <div className="p-6 bg-gradient-to-r from-indigo-50 to-blue-50 rounded-xl border border-blue-100 shadow-sm relative overflow-hidden">
-                                        <div className="absolute top-0 right-0 p-4 opacity-10">
-                                            <Sparkles className="w-24 h-24 text-blue-600" />
-                                        </div>
-                                        <h3 className="flex items-center gap-2 font-bold text-indigo-900 mb-4 relative z-10">
-                                            <Sparkles className="w-5 h-5 text-indigo-600" /> AI Health Assessment
-                                        </h3>
-                                        <div className="text-indigo-900 leading-relaxed whitespace-pre-line relative z-10">
-                                            {aiHealthSummary || "No analysis available."}
-                                        </div>
-                                    </div>
+                                    <QualitySummary score={qualityData.score} summary={qualityData.aiSummary} />
 
-                                    {/* Stats Grid */}
-                                    <h3 className="text-lg font-bold text-slate-800">Column Profiles (First 10)</h3>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                        {qualityData?.columnStats?.map((stat: any) => (
-                                            <div key={stat.column} className="p-4 border rounded-lg hover:shadow-md transition-shadow">
-                                                <div className="font-mono font-bold text-slate-700 mb-2 border-b pb-2">{stat.column}</div>
-                                                <div className="space-y-1 text-sm">
-                                                    <div className="flex justify-between">
-                                                        <span className="text-slate-500">Nulls:</span>
-                                                        <span className={parseInt(stat.nullPercentage) > 0 ? 'text-amber-600 font-medium' : 'text-green-600'}>
-                                                            {stat.nullPercentage} ({stat.nullCount})
-                                                        </span>
+                                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                                        <div className="p-6 border rounded-xl shadow-sm">
+                                            <h3 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
+                                                <Activity className="w-5 h-5 text-blue-600" /> Null Rate Visualizer
+                                            </h3>
+                                            <QualityCharts data={qualityData.columnStats} />
+                                        </div>
+
+                                        <div className="space-y-4">
+                                            <h3 className="text-lg font-bold text-slate-800 mb-4">Detailed Metrics</h3>
+                                            <div className="grid grid-cols-1 gap-3 max-h-[450px] overflow-y-auto pr-2 custom-scrollbar">
+                                                {qualityData.columnStats.map((stat: any) => (
+                                                    <div key={stat.column} className="p-4 border rounded-lg bg-slate-50/50 hover:bg-white transition-all hover:shadow-md">
+                                                        <div className="font-mono font-bold text-slate-700 mb-2">{stat.column}</div>
+                                                        <div className="grid grid-cols-2 gap-4 text-xs">
+                                                            <div>
+                                                                <span className="text-slate-500 block mb-1">Null Rate</span>
+                                                                <span className={`font-bold ${parseFloat(stat.nullPercentage) > 5 ? 'text-red-500' : 'text-slate-700'}`}>
+                                                                    {stat.nullPercentage}
+                                                                </span>
+                                                            </div>
+                                                            <div>
+                                                                <span className="text-slate-500 block mb-1">Uniqueness</span>
+                                                                <span className="font-bold text-slate-700">
+                                                                    {(parseFloat(stat.uniqueness) * 100).toFixed(1)}%
+                                                                </span>
+                                                            </div>
+                                                        </div>
                                                     </div>
-                                                    <div className="flex justify-between">
-                                                        <span className="text-slate-500">Distinct:</span>
-                                                        <span>{stat.distinctCount}</span>
-                                                    </div>
-                                                    <div className="flex justify-between text-xs text-slate-400 mt-2 pt-1 border-t border-slate-50">
-                                                        <span>Total Rows: {stat.totalRows}</span>
-                                                    </div>
-                                                </div>
+                                                ))}
                                             </div>
-                                        ))}
+                                        </div>
                                     </div>
                                 </>
+                            ) : (
+                                <div className="text-center py-20 text-slate-400">
+                                    No quality data available for this asset.
+                                </div>
                             )}
                         </div>
                     )}
 
                     {/* API TAB */}
                     {activeTab === 'api' && (
-                        <div className="space-y-6 max-w-4xl">
-                            <h2 className="text-xl font-bold">Auto-API Integration</h2>
-                            <p className="text-slate-600">Use this endpoint to consume data programmatically.</p>
-
-                            <div className="bg-slate-900 text-slate-50 p-4 rounded-lg font-mono text-sm relative group">
-                                <div className="absolute top-2 right-2 text-xs text-slate-400">GET</div>
-                                <div className="text-green-400 mb-2">/api/data/{data.tableName}</div>
-                                <div className="text-slate-400">
-                                    Headers:<br />
-                                    x-api-key: {process.env.NEXT_PUBLIC_DEMO_KEY || 'YOUR_API_KEY'}
-                                </div>
-                            </div>
-
-                            <div className="bg-amber-50 border border-amber-200 p-4 rounded-lg text-sm text-amber-800">
-                                <strong>Note:</strong> Pagination is supported via <code>?limit=100&offset=0</code> query parameters.
-                            </div>
-                        </div>
+                        <ApiCodeSnippets tableName={data.tableName} />
                     )}
 
-                    {/* RELEASE TAB (NEW) */}
+                    {/* RELEASE TAB */}
                     {activeTab === 'release' && (
                         <ReleaseConsole tableName={data.tableName} />
                     )}
@@ -301,12 +276,12 @@ function TabButton({ id, label, icon: Icon, active, onClick }: any) {
     return (
         <button
             onClick={() => onClick(id)}
-            className={`flex items-center gap-2 pb-3 border-b-2 transition-colors ${isActive
-                ? 'border-blue-600 text-blue-600 font-medium'
-                : 'border-transparent text-slate-500 hover:text-slate-700'
+            className={`flex items-center gap-2 pb-3 border-b-2 transition-all whitespace-nowrap ${isActive
+                ? 'border-blue-600 text-blue-600 font-bold'
+                : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
                 }`}
         >
-            <Icon className="w-4 h-4" />
+            <Icon className={`w-4 h-4 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
             {label}
         </button>
     );

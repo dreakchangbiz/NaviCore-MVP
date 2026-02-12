@@ -442,33 +442,46 @@ export async function expandSearchKeywords(query: string): Promise<string[]> {
 /**
  * Analyze data quality stats and generate a health summary
  * @param stats Object containing quality metrics
- * @returns AI generated health summary
+ * @returns AI generated health summary and score
  */
-export async function analyzeDataQuality(stats: any): Promise<string> {
+export async function analyzeDataQuality(stats: any): Promise<{ score: number, summary: string }> {
     if (!genAI) {
-        return 'AI 服務未啟用，僅顯示原始統計數據。';
+        return { score: 0, summary: 'AI 服務未啟用，僅顯示原始統計數據。' };
     }
 
-    const prompt = `你是數據質量分析師。請根據以下統計數據，為管理者撰寫一份簡短的數據健康診斷摘要：
+    const prompt = `你是數據質量分析師。請根據以下統計數據，為管理者撰寫一份數據健康診斷報告。
     
     統計數據：
     ${JSON.stringify(stats, null, 2)}
     
     要求：
-    1. 指出主要問題（如缺失值過高、只有一個唯一值等）。
-    2. 如果數據健康，給予正面評價。
+    1. 評分：根據數據的完整性、唯一性給予 0-100 的綜合評分。
+    2. 摘要：敘述主要問題（如缺失值過高、只有一個唯一值等）或健康評價。
     3. 用專業但易懂的中文回答。
-    4. 控制在 50-80 字以內。
+    4. 摘要控制在 80 字以內。
     
-    診斷摘要：`;
+    請嚴格返回以下 JSON 格式：
+    {
+      "score": 數值,
+      "summary": "診斷摘要內容"
+    }`;
 
     try {
         const model = genAI.getGenerativeModel({ model: modelName });
         const result = await model.generateContent(prompt);
-        return result.response.text();
+        let text = result.response.text().trim();
+
+        // Clean JSON
+        if (text.startsWith('```json')) {
+            text = text.replace(/```json\n?/g, '').replace(/```\n?/g, '');
+        } else if (text.startsWith('```')) {
+            text = text.replace(/```\n?/g, '');
+        }
+
+        return JSON.parse(text);
     } catch (error) {
         console.error('Quality Analysis Failed:', error);
-        return 'AI 分析暫時不可用。';
+        return { score: 50, summary: 'AI 分析暫時不可用，請查閱原始數據。' };
     }
 }
 

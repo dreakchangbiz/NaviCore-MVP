@@ -12,8 +12,15 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     const connection = await pool.getConnection();
 
     try {
-        const body = await request.json();
-        const { reject_reason } = body;
+        let reject_reason = 'Business rejected';
+        try {
+            const body = await request.json();
+            if (body && body.reject_reason) {
+                reject_reason = body.reject_reason;
+            }
+        } catch (e) {
+            // No body or invalid JSON, use default
+        }
 
         await connection.beginTransaction();
 
@@ -29,10 +36,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         }
 
         const currentStatus = rows[0].status;
-        if (currentStatus !== 'PENDING_ACCEPTANCE') {
+        const validPendingStatuses = ['PENDING_ACCEPTANCE', 'SUBMITTED', 'IN_PROGRESS', 'OPEN'];
+
+        if (!validPendingStatuses.includes(currentStatus)) {
             await connection.rollback();
             return NextResponse.json(
-                { success: false, error: 'INVALID_TRANSITION', message: `Cannot reject from ${currentStatus}. Must be PENDING_ACCEPTANCE.` },
+                { success: false, error: 'INVALID_TRANSITION', message: `Cannot reject from ${currentStatus}.` },
                 { status: 409 }
             );
         }
@@ -40,7 +49,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         // 2. Update Request Status
         await connection.execute(
             'UPDATE lineage_requests SET status = ?, reject_reason = ? WHERE id = ?',
-            ['REJECTED', reject_reason || 'Business rejected', id]
+            ['REJECTED', reject_reason, id]
         );
 
         // 3. Update Edges Status

@@ -231,16 +231,16 @@ export default function LineageAIAssist({ requestId, onEdgesAdded }: LineageAIAs
                                     <div
                                         key={edge.id}
                                         className={`flex items-center gap-3 p-3 rounded-lg border transition-all ${selectedEdges.has(edge.id)
-                                                ? 'border-violet-300 bg-violet-50/50'
-                                                : 'border-slate-200 bg-slate-50 opacity-60'
+                                            ? 'border-violet-300 bg-violet-50/50'
+                                            : 'border-slate-200 bg-slate-50 opacity-60'
                                             }`}
                                     >
                                         {/* Checkbox */}
                                         <button
                                             onClick={() => toggleEdge(edge.id)}
                                             className={`w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${selectedEdges.has(edge.id)
-                                                    ? 'bg-violet-600 border-violet-600'
-                                                    : 'border-slate-300 hover:border-violet-400'
+                                                ? 'bg-violet-600 border-violet-600'
+                                                : 'border-slate-300 hover:border-violet-400'
                                                 }`}
                                         >
                                             {selectedEdges.has(edge.id) && (
@@ -251,23 +251,34 @@ export default function LineageAIAssist({ requestId, onEdgesAdded }: LineageAIAs
                                         {/* Edge Info */}
                                         <div className="flex-1 min-w-0">
                                             {editingEdge === edge.id ? (
-                                                <div className="grid grid-cols-2 gap-2">
+                                                <div className="space-y-2">
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <input
+                                                            className="text-xs px-2 py-1 border rounded"
+                                                            placeholder="來源欄位 (Source Column)"
+                                                            defaultValue={edge.data?.sourceColumn || '*'}
+                                                            onChange={(e) => setEditValues({
+                                                                ...editValues,
+                                                                [edge.id]: { ...editValues[edge.id], sourceColumn: e.target.value }
+                                                            })}
+                                                        />
+                                                        <input
+                                                            className="text-xs px-2 py-1 border rounded"
+                                                            placeholder="目標欄位 (Target Column)"
+                                                            defaultValue={edge.data?.targetColumn || '*'}
+                                                            onChange={(e) => setEditValues({
+                                                                ...editValues,
+                                                                [edge.id]: { ...editValues[edge.id], targetColumn: e.target.value }
+                                                            })}
+                                                        />
+                                                    </div>
                                                     <input
-                                                        className="text-xs px-2 py-1 border rounded"
-                                                        placeholder="Source Column"
-                                                        defaultValue={edge.data?.sourceColumn || '*'}
+                                                        className="w-full text-xs px-2 py-1 border rounded"
+                                                        placeholder="關係描述 (例如: 業務公式計算)"
+                                                        defaultValue={edge.data?.description || ''}
                                                         onChange={(e) => setEditValues({
                                                             ...editValues,
-                                                            [edge.id]: { ...editValues[edge.id], sourceColumn: e.target.value }
-                                                        })}
-                                                    />
-                                                    <input
-                                                        className="text-xs px-2 py-1 border rounded"
-                                                        placeholder="Target Column"
-                                                        defaultValue={edge.data?.targetColumn || '*'}
-                                                        onChange={(e) => setEditValues({
-                                                            ...editValues,
-                                                            [edge.id]: { ...editValues[edge.id], targetColumn: e.target.value }
+                                                            [edge.id]: { ...editValues[edge.id], description: e.target.value }
                                                         })}
                                                     />
                                                 </div>
