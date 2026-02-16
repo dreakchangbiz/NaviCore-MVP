@@ -1,32 +1,64 @@
+export type SourceType = 'MYSQL' | 'POSTGRES' | 'ORACLE' | 'SQLSERVER' | 'REST_API' | 'FILE';
+
+export type ConnectionErrorCode =
+    | 'AUTH_ERROR'
+    | 'TIMEOUT'
+    | 'NETWORK_ERROR'
+    | 'VALIDATION_ERROR'
+    | 'UNKNOWN';
+
+export type ConnectionStatus = 'CONNECTED' | 'FAILED';
+
+export interface ConnectionResult {
+    status: ConnectionStatus;
+    errorCode: ConnectionErrorCode;
+    latencyMs: number;
+    errorMsg: string;
+}
+
+export interface SyncResult {
+    status: 'SUCCESS' | 'PARTIAL' | 'FAILED';
+    rowsProcessed: number;
+    durationMs: number;
+    logId: string;
+}
+
+export interface SchemaTable {
+    name: string;
+    columns: {
+        name: string;
+        type: string;
+    }[];
+    pk: string[];
+    fk: {
+        column: string;
+        refTable: string;
+    }[];
+}
+
+export interface SchemaResult {
+    tables: SchemaTable[];
+}
+
 export interface DriverConfig {
-    type: 'MYSQL' | 'POSTGRES' | 'ORACLE' | 'SQLSERVER' | 'REST_API' | 'FILE';
+    type: SourceType;
     host?: string;
     port?: number;
     user?: string;
     password?: string;
     database?: string;
-    url?: string; // For API
-    method?: string; // GET, POST
+    url?: string;
+    method?: string;
     headers?: Record<string, string>;
-    jsonPath?: string; // For extraction
+    jsonPath?: string;
+    filePath?: string;
     pool?: { min: number; max: number };
-    env?: 'PROD' | 'UAT' | 'DEV'; // For security checks
-}
-
-export interface SchemaTable {
-    name: string;
-    columns: SchemaColumn[];
-}
-
-export interface SchemaColumn {
-    name: string;
-    type: string;
-    nullable?: boolean;
+    env?: 'PROD' | 'UAT' | 'DEV';
 }
 
 export interface IDataSourceProvider {
-    testConnection(): Promise<{ success: boolean; message: string }>;
-    fetchMetadata(): Promise<SchemaTable[]>;
-    executeQuery(sql: string, params?: any[]): Promise<any[]>;
+    testConnection(): Promise<ConnectionResult>;
+    fetchMetadata(): Promise<SchemaResult>;
+    executeQuery(sql: string, params?: unknown[]): Promise<unknown[]>;
     disconnect(): Promise<void>;
 }

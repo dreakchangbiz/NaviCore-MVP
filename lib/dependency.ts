@@ -1,29 +1,40 @@
 import { executeQuery } from '@/lib/db';
 
-export async function checkSourceDependencies(sourceId: string): Promise<string[]> {
-    const dependencies: string[] = [];
+export interface SourceDependency {
+    type: 'lineage_node' | 'lineage_request' | 'metadata_asset';
+    id: string;
+}
 
-    // 1. Check Metadata Assets (Mocked logic, assuming we can link by name eventually, 
-    // but for now, we check if any metadata exists with this source name if we link by ID)
-    // Current schema doesn't link by ID, it links by "name" dynamically.
-    // So we first get the source name.
+export async function checkSourceDependencies(sourceId: string): Promise<SourceDependency[]> {
+    const dependencies: SourceDependency[] = [];
 
-    // (Simulating a robust check here)
-    const source = await executeQuery<any>('SELECT name FROM data_sources WHERE id = ?', [sourceId]);
-    if (source.length === 0) return []; // Source doesn't exist, no dependencies
+    const sourceRows = await executeQuery<{ name: string }>('SELECT name FROM data_sources WHERE id = ?', [sourceId]);
+    if (sourceRows.length === 0) return dependencies;
 
-    const sourceName = source[0].name;
+    const sourceName = sourceRows[0].name;
 
-    // Check if any assets are known to be from this source (Approximation)
-    // In a real system, metadata_assets would have `source_id`. 
-    // Here we can assume if the user has defined "Source" tags manually or via our new logic.
+    try {
+        const metadataDeps = await executeQuery<{ table_name: string }>(
+            'SELECT DISTINCT table_name FROM metadata_assets WHERE source = ? LIMIT 10',
+            [sourceName]
+        );
+        metadataDeps.forEach((dep) => dependencies.push({ type: 'metadata_asset', id: dep.table_name }));
+    } catch {
+        // metadata_assets may not have source column in some environments
+    }
 
-    // For Phase 6-1 Requirement: "List 10 API dependencies"
-    // We will simulate this check.
-
-    if (sourceName === 'Sales DB PROD') {
-        dependencies.push('API Endpoint: /api/sales/daily');
-        dependencies.push('Report: Monthly Revenue');
+    try {
+        const lineageRequestDeps = await executeQuery<{ id: number }>(
+            `SELECT DISTINCT r.id
+             FROM lineage_requests r
+             INNER JOIN lineage_edges e ON e.request_id = r.id
+             WHERE e.source_table = ? OR e.target_table = ?
+             LIMIT 10`,
+            [sourceName, sourceName]
+        );
+        lineageRequestDeps.forEach((dep) => dependencies.push({ type: 'lineage_request', id: String(dep.id) }));
+    } catch {
+        // lineage tables may not be initialized
     }
 
     return dependencies;

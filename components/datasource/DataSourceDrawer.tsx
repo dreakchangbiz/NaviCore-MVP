@@ -1,16 +1,57 @@
 'use client';
 
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { X, Loader2, Check, AlertCircle, Play } from 'lucide-react';
 
-export default function DataSourceDrawer({ isOpen, onClose, initialData }: any) {
+interface LifecycleLog {
+    id: number;
+    check_type: 'test' | 'health_check' | 'sync';
+    status: string;
+    error_code: string | null;
+    latency_ms: number | null;
+    message: string | null;
+    created_at: string;
+}
+
+
+interface DataSourceForm {
+    id?: string;
+    name: string;
+    type: string;
+    environment: 'PROD' | 'UAT' | 'DEV';
+    security_level: 'L1_PUBLIC' | 'L2_INTERNAL' | 'L3_CONFIDENTIAL' | 'L4_RESTRICTED';
+    update_frequency?: string;
+    business_domain?: string;
+    domain_other?: string;
+    region?: string;
+    description?: string;
+    config: Record<string, unknown>;
+}
+
+interface ConnectionTestResult {
+    status: string;
+    errorMsg?: string;
+    message?: string;
+    latencyMs?: number;
+}
+
+interface DataSourceDrawerProps {
+    isOpen: boolean;
+    onClose: () => void;
+    initialData: Partial<DataSourceForm> | null;
+    lifecycleLogs?: LifecycleLog[];
+    logsLoading?: boolean;
+}
+
+export default function DataSourceDrawer({ isOpen, onClose, initialData, lifecycleLogs = [], logsLoading = false }: DataSourceDrawerProps) {
     const isEdit = !!initialData;
-    const [formData, setFormData] = useState(initialData || {
+    const [formData, setFormData] = useState<DataSourceForm>((initialData as DataSourceForm) || {
         id: undefined, // Ensure ID is part of the state shape
         name: '',
         type: 'MYSQL',
         environment: 'DEV',
-        security_level: 'INTERNAL',
+        security_level: 'L2_INTERNAL',
         config: {
             host: 'localhost',
             port: 3306,
@@ -20,14 +61,14 @@ export default function DataSourceDrawer({ isOpen, onClose, initialData }: any) 
         }
     });
 
-    const [testResult, setTestResult] = useState<any>(null);
+    const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
     const [testing, setTesting] = useState(false);
     const [saving, setSaving] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
     // Reset errors when field changes
-    const handleChange = (field: string, value: any) => {
-        setFormData((prev: FormData) => ({ ...prev, [field]: value }));
+    const handleChange = (field: string, value: string) => {
+        setFormData((prev) => ({ ...prev, [field]: value }));
         if (errors[field]) {
             setErrors(prev => {
                 const newErrors = { ...prev };
@@ -37,8 +78,8 @@ export default function DataSourceDrawer({ isOpen, onClose, initialData }: any) 
         }
     };
 
-    const handleConfigChange = (field: string, value: any) => {
-        setFormData((prev: any) => ({
+    const handleConfigChange = (field: string, value: string | number) => {
+        setFormData((prev) => ({
             ...prev,
             config: { ...prev.config, [field]: value }
         }));
@@ -48,13 +89,21 @@ export default function DataSourceDrawer({ isOpen, onClose, initialData }: any) 
         setTesting(true);
         setTestResult(null);
         try {
-            const res = await fetch('/api/datasources/test', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ type: formData.type, config: formData.config })
-            });
+            const endpoint = isEdit && formData.id ? `/api/datasources/${formData.id}/test` : '/api/datasources/test';
+            const requestInit = isEdit && formData.id
+                ? { method: 'POST' }
+                : {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ type: formData.type, config: formData.config })
+                };
+            const res = await fetch(endpoint, requestInit);
             const data = await res.json();
-            setTestResult(data.result);
+            setTestResult(data.result || {
+                status: data?.success ? 'CONNECTED' : 'FAILED',
+                errorMsg: data?.message || data?.error || 'Unknown response',
+                latencyMs: 0,
+            });
         } catch (e) {
             console.error(e);
         } finally {
@@ -99,7 +148,7 @@ export default function DataSourceDrawer({ isOpen, onClose, initialData }: any) 
             const method = isEdit ? 'PUT' : 'POST';
 
             // Merge "Other" domain if needed
-            const finalData = { ...formData };
+            const finalData: DataSourceForm = { ...formData };
             if (finalData.business_domain === 'Other') {
                 finalData.business_domain = `Other: ${finalData.domain_other}`;
             }
@@ -121,9 +170,10 @@ export default function DataSourceDrawer({ isOpen, onClose, initialData }: any) 
             } else {
                 alert('Save failed: ' + result.message);
             }
-        } catch (e: any) {
+        } catch (e: unknown) {
             console.error(e);
-            alert('An error occurred during save: ' + e.message);
+            const message = e instanceof Error ? e.message : 'Unknown error';
+            alert('An error occurred during save: ' + message);
         } finally {
             setSaving(false);
         }
@@ -182,9 +232,10 @@ export default function DataSourceDrawer({ isOpen, onClose, initialData }: any) 
 
                         <InputGroup label="Security Level">
                             <select disabled={testing || saving} className="w-full input-field disabled:bg-slate-100 disabled:text-slate-500" value={formData.security_level} onChange={e => handleChange('security_level', e.target.value)}>
-                                <option value="INTERNAL">Internal</option>
-                                <option value="PUBLIC">Public</option>
-                                <option value="TOP_SECRET">Top Secret</option>
+                                <option value="L1_PUBLIC">L1 Public</option>
+                                <option value="L2_INTERNAL">L2 Internal</option>
+                                <option value="L3_CONFIDENTIAL">L3 Confidential</option>
+                                <option value="L4_RESTRICTED">L4 Restricted</option>
                             </select>
                         </InputGroup>
 
@@ -294,14 +345,38 @@ export default function DataSourceDrawer({ isOpen, onClose, initialData }: any) 
 
                     {/* Test Result Area */}
                     {testResult && (
-                        <div className={`p-4 rounded-lg border flex items-start gap-3 ${testResult.success ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
-                            {testResult.success ? <Check className="w-5 h-5 flex-shrink-0" /> : <AlertCircle className="w-5 h-5 flex-shrink-0" />}
+                        <div className={`p-4 rounded-lg border flex items-start gap-3 ${testResult.status === 'CONNECTED' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
+                            {testResult.status === 'CONNECTED' ? <Check className="w-5 h-5 flex-shrink-0" /> : <AlertCircle className="w-5 h-5 flex-shrink-0" />}
                             <div>
                                 <div className="font-bold">{testResult.status}</div>
-                                <div className="text-sm">{testResult.message}</div>
+                                <div className="text-sm">{testResult.errorMsg || testResult.message || '-'}</div>
                             </div>
                         </div>
                     )}
+
+                    {(logsLoading || lifecycleLogs.length > 0) && (
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                            <h4 className="mb-2 text-sm font-semibold text-slate-700">Lifecycle logs</h4>
+                            {logsLoading ? (
+                                <div className="flex items-center gap-2 text-xs text-slate-500">
+                                    <Loader2 className="h-3 w-3 animate-spin" /> Loading logs...
+                                </div>
+                            ) : (
+                                <ul className="max-h-32 space-y-1 overflow-auto text-xs text-slate-600">
+                                    {lifecycleLogs.map((log) => (
+                                        <li key={log.id} className="rounded border border-slate-200 bg-white px-2 py-1">
+                                            <div className="flex items-center justify-between">
+                                                <span className="font-medium">{log.check_type} · {log.status}</span>
+                                                <span>{new Date(log.created_at).toLocaleTimeString()}</span>
+                                            </div>
+                                            <div className="text-[11px] text-slate-500">{log.message || log.error_code || '-'}</div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                    )}
+
                 </div>
 
                 {/* Footer */}
@@ -336,7 +411,7 @@ export default function DataSourceDrawer({ isOpen, onClose, initialData }: any) 
     );
 }
 
-function InputGroup({ label, children, error }: any) {
+function InputGroup({ label, children, error }: { label: string; children: ReactNode; error?: string }) {
     return (
         <div className="flex flex-col gap-1.5">
             <div className="flex justify-between">

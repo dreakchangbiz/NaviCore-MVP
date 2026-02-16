@@ -11,17 +11,25 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ success: false, message: 'Missing type or config' }, { status: 400 });
         }
 
-        console.log(`Testing connection for ${type}...`);
-
-        // Merge type into config for the new Factory
         const driverConfig: DriverConfig = { type, ...config };
-
         const provider = DataSourceFactory.create(driverConfig);
         const result = await provider.testConnection();
         await provider.disconnect();
 
         return NextResponse.json({ success: true, result });
-    } catch (error: any) {
-        return NextResponse.json({ success: false, error: error.message, result: { success: false, status: 'FAILED', message: error.message } }, { status: 500 });
+    } catch (error: unknown) {
+        return NextResponse.json(
+            {
+                success: false,
+                error: error instanceof Error ? error.message : 'Unknown error',
+                result: {
+                    status: 'FAILED',
+                    errorCode: 'UNKNOWN',
+                    latencyMs: 0,
+                    errorMsg: error instanceof Error ? error.message : 'Unknown error',
+                },
+            },
+            { status: 500 }
+        );
     }
 }

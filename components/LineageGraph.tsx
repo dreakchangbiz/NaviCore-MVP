@@ -11,10 +11,7 @@ import ReactFlow, {
     useEdgesState,
     addEdge,
     Connection,
-    EdgeTypes,
     NodeTypes,
-    Handle,
-    Position,
 } from 'reactflow';
 import 'reactflow/dist/style.css';
 
@@ -30,7 +27,7 @@ const nodeTypes: NodeTypes = {
 interface LineageGraphProps {
     initialNodes: Node[];
     initialEdges: Edge[];
-    onNodeClick?: (nodeId: string, nodeType: string) => void;
+    onNodeClick?: (nodeId: string, nodeType: string, nodeLabel?: string) => void;
 }
 
 export default function LineageGraph({ initialNodes, initialEdges, onNodeClick }: LineageGraphProps) {
@@ -41,7 +38,8 @@ export default function LineageGraph({ initialNodes, initialEdges, onNodeClick }
             data: {
                 ...node.data,
                 // Only inject if not already present (to avoid overwrite loops if logic changes)
-                onNodeClick: (id: string) => onNodeClick?.(id, node.type || 'TABLE')
+                onNodeClick: (id: string) => onNodeClick?.(id, node.type || 'TABLE', String(node.data?.label || id)),
+                onHeaderClick: (label: string) => onNodeClick?.(node.id, node.type || 'TABLE', label),
             }
         }));
     }, [initialNodes, onNodeClick]);
@@ -63,7 +61,7 @@ export default function LineageGraph({ initialNodes, initialEdges, onNodeClick }
     // React Flow-level node click handler (alternative/augmentative)
     const onReactFlowNodeClick = useCallback((event: React.MouseEvent, node: Node) => {
         if (onNodeClick) {
-            onNodeClick(node.id, node.type || 'TABLE');
+            onNodeClick(node.id, node.type || 'TABLE', String(node.data?.label || node.id));
         }
     }, [onNodeClick]);
 

@@ -1,14 +1,19 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { ArrowDownRight, ArrowUpLeft, GitBranch, Loader2, AlertTriangle } from 'lucide-react';
 import LineageGraph from '@/components/LineageGraph';
+import LineageGraphErrorBoundary from '@/components/lineage/LineageGraphErrorBoundary';
+import LineageClarityGuide from '@/components/lineage/LineageClarityGuide';
+import LineageGraphLegend from '@/components/lineage/LineageGraphLegend';
+import type { Node, Edge } from 'reactflow';
 
 type Direction = 'UPSTREAM' | 'DOWNSTREAM' | 'BOTH';
 
 interface ImpactResult {
-    nodes: any[];
-    edges: any[];
+    nodes: Node[];
+    edges: Edge[];
     meta: {
         root: string;
         direction: string;
@@ -17,8 +22,14 @@ interface ImpactResult {
     };
 }
 
-export default function LineageImpactTab() {
-    const [table, setTable] = useState('');
+interface LineageImpactTabProps {
+    initialTable?: string;
+    refreshSignal?: number;
+}
+
+export default function LineageImpactTab({ initialTable = '', refreshSignal = 0 }: LineageImpactTabProps) {
+    const router = useRouter();
+    const [table, setTable] = useState(initialTable);
     const [direction, setDirection] = useState<Direction>('BOTH');
     const [depth, setDepth] = useState(3);
     const [loading, setLoading] = useState(false);
@@ -62,12 +73,24 @@ export default function LineageImpactTab() {
             } else {
                 setError(data.message || 'Unknown error');
             }
-        } catch (err: any) {
-            setError(err.message || 'Network error');
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Network error');
         } finally {
             setLoading(false);
         }
     }, [table, direction, depth]);
+
+    useEffect(() => {
+        if (initialTable) {
+            setTable(initialTable);
+        }
+    }, [initialTable]);
+
+    useEffect(() => {
+        if (table.trim()) {
+            void analyze();
+        }
+    }, [refreshSignal, analyze, table]);
 
     const directionButtons: { value: Direction; icon: React.ReactNode; label: string }[] = [
         { value: 'UPSTREAM', icon: <ArrowUpLeft className="w-4 h-4" />, label: 'Upstream' },
@@ -94,8 +117,8 @@ export default function LineageImpactTab() {
                             key={btn.value}
                             onClick={() => setDirection(btn.value)}
                             className={`flex items-center gap-1 px-3 py-2 text-xs font-medium transition-colors ${direction === btn.value
-                                    ? 'bg-blue-500 text-white'
-                                    : 'bg-white text-slate-600 hover:bg-slate-50'
+                                ? 'bg-blue-500 text-white'
+                                : 'bg-white text-slate-600 hover:bg-slate-50'
                                 }`}
                         >
                             {btn.icon}
@@ -118,7 +141,7 @@ export default function LineageImpactTab() {
                 </div>
 
                 <button
-                    onClick={analyze}
+                    onClick={() => void analyze()}
                     disabled={loading}
                     className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors"
                 >
@@ -133,6 +156,11 @@ export default function LineageImpactTab() {
                 )}
             </div>
 
+            <div className="grid grid-cols-1 gap-3 px-4 pt-3 lg:grid-cols-2">
+                <LineageClarityGuide mode="impact" />
+                <LineageGraphLegend />
+            </div>
+
             {/* Error */}
             {error && (
                 <div className="mx-4 mt-3 p-3 bg-red-50 border border-red-200 rounded-md flex items-center gap-2 text-sm text-red-700">
@@ -144,14 +172,16 @@ export default function LineageImpactTab() {
             {/* Graph */}
             <div className="flex-1 min-h-0">
                 {result ? (
-                    <LineageGraph
-                        initialNodes={result.nodes}
-                        initialEdges={result.edges}
-                        onNodeClick={(nodeId) => {
-                            // Future: Open Metadata Drawer
-                            console.log('Node clicked:', nodeId);
-                        }}
-                    />
+                    <LineageGraphErrorBoundary>
+                        <LineageGraph
+                            initialNodes={result.nodes}
+                            initialEdges={result.edges}
+                            onNodeClick={(nodeId, _nodeType, nodeLabel) => {
+                                const selectedTable = nodeLabel || nodeId;
+                                router.push(`/assets/${encodeURIComponent(selectedTable)}`);
+                            }}
+                        />
+                    </LineageGraphErrorBoundary>
                 ) : !loading && !error ? (
                     <div className="h-full flex items-center justify-center text-slate-400">
                         <div className="text-center">

@@ -10,58 +10,62 @@ export class LifecycleMonitor {
         const timestamp = new Date().toISOString();
 
         try {
-            console.log(`[${timestamp}] Starting Lifecycle Scan...`);
-
-            // 1. Fetch Sources that are not disabled (assuming status != 'DISABLED')
-            const sources = await executeQuery<any>('SELECT * FROM data_sources WHERE status != ?', ['DISABLED']);
+            const sources = await executeQuery<Record<string, unknown>>(
+                'SELECT * FROM data_sources WHERE status NOT IN (?, ?)',
+                ['DISABLED', 'DELETED']
+            );
 
             for (const source of sources) {
                 try {
-                    const config = typeof source.config === 'string' ? JSON.parse(source.config) : source.config;
-                    const driverConfig: DriverConfig = { type: source.type, ...config, env: source.environment };
+                    const config = typeof source.config === 'string' ? JSON.parse(String(source.config)) : source.config;
+                    const driverConfig: DriverConfig = {
+                        type: String(source.type) as DriverConfig['type'],
+                        ...(config as object),
+                        env: source.environment as DriverConfig['env'],
+                    };
 
                     const provider = DataSourceFactory.create(driverConfig);
                     const result = await provider.testConnection();
                     await provider.disconnect();
 
-                    if (result.success) {
-                        // Success Logic
-                        if (source.status !== 'CONNECTED' || source.fail_count > 0) {
-                            await executeQuery('UPDATE data_sources SET status = ?, fail_count = 0, last_check_at = NOW() WHERE id = ?', ['CONNECTED', source.id]);
-                            this.log(logPath, timestamp, `[Monitor] Source ${source.name} recovered to CONNECTED.`);
-                        }
-                    } else {
-                        // Failure Logic
-                        const newFailCount = (source.fail_count || 0) + 1;
-                        let newStatus = source.status;
+                    const currentStatus = String(source.status || 'DRAFT');
+                    const nextStatus = result.status === 'CONNECTED' ? 'CONNECTED' : currentStatus === 'CONNECTED' ? 'UNHEALTHY' : 'FAILED';
 
-                        // Rule: 3 strikes -> OFFLINE/INVALID
-                        if (newFailCount >= 3) newStatus = 'OFFLINE'; // or FAILED/INVALID per requirement "INVALID"
+                    await executeQuery(
+                        `UPDATE data_sources
+                         SET status = ?, fail_count = CASE WHEN ? = 'CONNECTED' THEN 0 ELSE COALESCE(fail_count, 0) + 1 END, last_check_at = NOW()
+                         WHERE id = ?`,
+                        [nextStatus, result.status, source.id]
+                    );
 
-                        await executeQuery('UPDATE data_sources SET status = ?, fail_count = ?, last_check_at = NOW() WHERE id = ?', [newStatus, newFailCount, source.id]);
+                    await executeQuery(
+                        `INSERT INTO connection_logs (source_id, check_type, status, error_code, latency_ms, message)
+                         VALUES (?, 'health_check', ?, ?, ?, ?)`,
+                        [source.id, result.status, result.errorCode, result.latencyMs, result.errorMsg || 'monitor heartbeat']
+                    );
 
-                        this.log(logPath, timestamp, `[Monitor] Source ${source.name} check failed (${result.message}). Fail Count: ${newFailCount}. Status: ${newStatus}`);
-                    }
-
-                } catch (e: any) {
-                    // Critical Driver Error
-                    console.error(`Monitor Error on ${source.name}:`, e);
-                    await executeQuery('UPDATE data_sources SET status = ?, fail_count = fail_count + 1 WHERE id = ?', ['ERROR', source.id]);
+                    this.log(logPath, timestamp, `[Monitor] ${String(source.name)} status ${currentStatus} -> ${nextStatus}`);
+                } catch (err: unknown) {
+                    const message = err instanceof Error ? err.message : 'Unknown error';
+                    await executeQuery(
+                        `INSERT INTO connection_logs (source_id, check_type, status, error_code, latency_ms, message)
+                         VALUES (?, 'health_check', 'FAILED', 'UNKNOWN', 0, ?)`,
+                        [source.id, message]
+                    );
+                    this.log(logPath, timestamp, `[Monitor] ${String(source.name)} failed: ${message}`);
                 }
             }
-
-        } catch (params) {
-            console.error('Lifecycle Scan Failed:', params);
+        } catch (err: unknown) {
+            this.log(logPath, timestamp, `Lifecycle Scan Failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
         }
     }
 
     private static log(filepath: string, timestamp: string, message: string) {
-        // Simple append logic
         try {
             const line = `[${timestamp}] | MONITOR | STATUS | ${message}\n`;
             fs.appendFileSync(filepath, line);
-        } catch (e) {
-            console.error('Log write failed', e);
+        } catch {
+            // ignore
         }
     }
 }

@@ -1,4 +1,4 @@
-import { IDataSourceProvider, DriverConfig, SchemaTable } from './interfaces';
+import { IDataSourceProvider, DriverConfig, SchemaResult, ConnectionResult, ConnectionErrorCode } from './interfaces';
 import knex, { Knex } from 'knex';
 
 export class JdbcDriver implements IDataSourceProvider {
@@ -23,67 +23,73 @@ export class JdbcDriver implements IDataSourceProvider {
                 user: this.config.user,
                 password: this.config.password,
                 database: this.config.database,
-                ssl: this.config.env === 'PROD' ? { rejectUnauthorized: true } : false
+                ssl: this.config.env === 'PROD' ? { rejectUnauthorized: true } : false,
             },
             pool: this.config.pool || { min: 0, max: 10 },
-            acquireConnectionTimeout: 5000
+            acquireConnectionTimeout: 5000,
         });
     }
 
-    async testConnection(): Promise<{ success: boolean; message: string }> {
+    async testConnection(): Promise<ConnectionResult> {
+        const start = Date.now();
         try {
             await this.client.raw('SELECT 1');
-            return { success: true, message: 'Connection Successful' };
-        } catch (error: any) {
-            return { success: false, message: error.message };
+            return {
+                status: 'CONNECTED',
+                errorCode: 'UNKNOWN',
+                latencyMs: Date.now() - start,
+                errorMsg: '',
+            };
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : 'Unknown error';
+            const lower = msg.toLowerCase();
+            let code: ConnectionErrorCode = 'UNKNOWN';
+            if (lower.includes('access denied') || lower.includes('password') || lower.includes('auth')) code = 'AUTH_ERROR';
+            else if (lower.includes('timeout') || lower.includes('timed out')) code = 'TIMEOUT';
+            else if (lower.includes('refused') || lower.includes('network') || lower.includes('connect')) code = 'NETWORK_ERROR';
+            else if (lower.includes('invalid') || lower.includes('database') || lower.includes('schema')) code = 'VALIDATION_ERROR';
+
+            return {
+                status: 'FAILED',
+                errorCode: code,
+                latencyMs: Date.now() - start,
+                errorMsg: msg,
+            };
         }
     }
 
-    async fetchMetadata(): Promise<SchemaTable[]> {
+    async fetchMetadata(): Promise<SchemaResult> {
         const schema = this.config.database || 'public';
-        let columns: any[] = [];
+        const columns = await this.client('information_schema.columns')
+            .where('table_schema', schema)
+            .select('table_name', 'column_name', 'data_type', 'column_key')
+            .orderBy(['table_name', 'ordinal_position']);
 
-        // Unified Information Schema Query
-        try {
-            columns = await this.client('information_schema.columns')
-                .where('table_schema', schema)
-                .select('table_name', 'column_name', 'data_type', 'is_nullable')
-                .orderBy(['table_name', 'ordinal_position']);
-        } catch (e) {
-            console.error('Metadata fetch failed:', e);
-            throw e;
-        }
+        const tables = new Map<string, { name: string; columns: { name: string; type: string }[]; pk: string[]; fk: { column: string; refTable: string }[] }>();
 
-        const tables = new Map<string, SchemaTable>();
-
-        for (const col of columns) {
-            const tableName = col.table_name || col.TABLE_NAME; // Case sensitivity handling
+        for (const col of columns as Array<Record<string, unknown>>) {
+            const tableName = String(col.table_name || col.TABLE_NAME || '');
+            if (!tableName) continue;
             if (!tables.has(tableName)) {
-                tables.set(tableName, { name: tableName, columns: [] });
+                tables.set(tableName, { name: tableName, columns: [], pk: [], fk: [] });
             }
-            tables.get(tableName)?.columns.push({
-                name: col.column_name || col.COLUMN_NAME,
-                type: col.data_type || col.DATA_TYPE,
-                nullable: (col.is_nullable === 'YES' || col.IS_NULLABLE === 'YES')
-            });
+
+            const columnName = String(col.column_name || col.COLUMN_NAME || '');
+            const dataType = String(col.data_type || col.DATA_TYPE || 'unknown');
+            tables.get(tableName)?.columns.push({ name: columnName, type: dataType });
+            if (String(col.column_key || '').toUpperCase() === 'PRI') {
+                tables.get(tableName)?.pk.push(columnName);
+            }
         }
 
-        return Array.from(tables.values());
+        return { tables: Array.from(tables.values()) };
     }
 
-    async executeQuery(sql: string, params?: any[]): Promise<any[]> {
-        // Security: PROD Timeout
+    async executeQuery(sql: string, params?: unknown[]): Promise<unknown[]> {
         const timeout = this.config.env === 'PROD' ? 10000 : 30000;
-
-        try {
-            const result = await this.client.raw(sql, params || []).timeout(timeout);
-            // Knex returns [rows, fields] for MySQL, but just rows for PG mostly.
-            // Need normalization.
-            if (this.config.type === 'MYSQL') return result[0];
-            return result.rows || result;
-        } catch (error: any) {
-            throw new Error(`Query Failed: ${error.message}`);
-        }
+        const result = await this.client.raw(sql, params || []).timeout(timeout);
+        if (this.config.type === 'MYSQL') return result[0] as unknown[];
+        return (result.rows || result) as unknown[];
     }
 
     async disconnect(): Promise<void> {

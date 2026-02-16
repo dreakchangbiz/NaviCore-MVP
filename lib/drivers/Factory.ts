@@ -11,13 +11,10 @@ export class DataSourceFactory {
             case 'SQLSERVER':
             case 'ORACLE':
                 return new JdbcDriver(config);
-
             case 'REST_API':
                 return new ApiDriver(config);
-
             case 'FILE':
                 return new FileDriver(config);
-
             default:
                 throw new Error(`Unsupported Driver Type: ${config.type}`);
         }

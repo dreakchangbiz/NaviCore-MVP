@@ -1,4 +1,5 @@
-import { IDataSourceAdapter, DataSourceConfig, ConnectionStatus } from '../types';
+import axios from 'axios';
+import { IDataSourceAdapter, DataSourceConfig, ConnectionResult, SyncResult, SchemaResult } from '../types';
 
 export class ApiAdapter implements IDataSourceAdapter {
     private config: DataSourceConfig;
@@ -7,38 +8,37 @@ export class ApiAdapter implements IDataSourceAdapter {
         this.config = config;
     }
 
-    async testConnection(): Promise<{ success: boolean; message: string; status: ConnectionStatus }> {
+    async testConnection(): Promise<ConnectionResult> {
+        const start = Date.now();
         try {
-            if (!this.config.url) throw new Error('URL is required');
-
-            console.log(`Fetching ${this.config.url}...`);
-            const res = await fetch(this.config.url, {
+            await axios.request({
+                url: this.config.url,
                 method: this.config.method || 'GET',
-                headers: this.config.headers || {}
+                headers: this.config.headers,
+                timeout: 10000,
             });
-
-            if (!res.ok) {
-                if (res.status === 401 || res.status === 403) return { success: false, message: 'Authentication Failed', status: 'AUTH_ERROR' };
-                if (res.status === 404) return { success: false, message: 'Endpoint Not Found', status: 'FAILED' };
-                return { success: false, message: `HTTP Error ${res.status}`, status: 'FAILED' };
-            }
-
-            // Check JSON
-            const text = await res.text();
-            try {
-                JSON.parse(text);
-            } catch (e) {
-                return { success: false, message: 'Invalid JSON Response', status: 'FAILED' };
-            }
-
-            return { success: true, message: 'API Connected Successfully', status: 'CONNECTED' };
-
-        } catch (error: any) {
-            return { success: false, message: error.message, status: 'FAILED' };
+            return { status: 'CONNECTED', errorCode: 'UNKNOWN', latencyMs: Date.now() - start, errorMsg: '' };
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : 'Unknown error';
+            const lower = msg.toLowerCase();
+            const errorCode = lower.includes('401') || lower.includes('403')
+                ? 'AUTH_ERROR'
+                : lower.includes('timeout')
+                  ? 'TIMEOUT'
+                  : lower.includes('network') || lower.includes('econn')
+                    ? 'NETWORK_ERROR'
+                    : lower.includes('invalid')
+                      ? 'VALIDATION_ERROR'
+                      : 'UNKNOWN';
+            return { status: 'FAILED', errorCode, latencyMs: Date.now() - start, errorMsg: msg };
         }
     }
 
-    async syncMetadata(): Promise<void> {
-        console.log('Syncing API Schema (Stub - Need JSON Schema inference)');
+    async syncMetadata(): Promise<SyncResult> {
+        return { status: 'SUCCESS', rowsProcessed: 0, durationMs: 0, logId: 'N/A' };
+    }
+
+    async fetchSchema(): Promise<SchemaResult> {
+        return { tables: [] };
     }
 }

@@ -16,7 +16,19 @@ export async function GET(request: NextRequest) {
 
         const pool = getPool();
         const [edges] = await pool.execute<RowDataPacket[]>(
-            'SELECT * FROM lineage_edges WHERE request_id = ? ORDER BY id',
+            `SELECT e.*,
+                    COUNT(ev.id) AS evidence_count,
+                    MAX(ev.created_at) AS last_evidence_at,
+                    SUBSTRING_INDEX(
+                      GROUP_CONCAT(ev.match_count ORDER BY ev.created_at DESC SEPARATOR ','),
+                      ',',
+                      1
+                    ) AS last_match_count
+             FROM lineage_edges e
+             LEFT JOIN lineage_evidence ev ON ev.edge_id = e.id
+             WHERE e.request_id = ?
+             GROUP BY e.id
+             ORDER BY e.id`,
             [request_id]
         );
 
@@ -87,9 +99,9 @@ export async function POST(request: NextRequest) {
             }
         }, { status: 201 });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         // Handle DUPLICATE Key
-        if (error.code === 'ER_DUP_ENTRY') {
+        if (typeof error === 'object' && error !== null && "code" in error && (error as { code?: string }).code === 'ER_DUP_ENTRY') {
             return NextResponse.json(
                 { success: false, error: 'Duplicate edge exists' },
                 { status: 409 }
